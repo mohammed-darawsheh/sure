@@ -4,6 +4,26 @@ en:
     subtitle: Understand and track your Zakat obligations.
     unavailable: Zakat data will appear here when the calculation is available.
     loading: Zakat information is loading.
+    pending_sync: Zakat is waiting for account synchronization.
+    assessment:
+      date: Assessment date
+      apply: Apply date
+      latest: Latest assessment
+      as_of: "Assessed on %{date}"
+      invalid_date: Enter a valid assessment date that is today or earlier.
+      history_unavailable: Historical assessments are currently unavailable.
+    warnings:
+      title: Calculation warnings
+      other: Some information could not be verified for this assessment.
+      codes:
+        missing_history: Account history is incomplete.
+        missing_gold_price: A gold price is unavailable for this assessment.
+        stale_gold_price: The gold price is outdated.
+        missing_fx_rate: An exchange rate is unavailable for this assessment.
+        missing_valuation: An account valuation is missing.
+        unsupported_balance_sign: A balance could not be evaluated.
+        unknown_ownership: Ownership information is missing.
+        unsupported_category: An asset category is not supported.
     error: Zakat information could not be loaded.
     tabs:
       overview: Overview
@@ -40,6 +60,7 @@ en:
       unknown: Unknown
       met: Threshold reached
       below_nisab: Below threshold
+      not_met: Below threshold
       included: Included now
       pending: Pending Hawl
       waiting: Waiting for Nisab
@@ -55,24 +76,22 @@ en:
       deferred: Deferred
       pending_review: Pending classification
       pending_confirmation: Pending confirmation
+      confirmed: Confirmed
+      resolved: Resolved
       unpaid: Unpaid
       paid: Paid
       overdue: Overdue
       stale_gold: Gold price outdated
       no_longer_held: No longer held
-    methodology:
-      short: "Shafi'i methodology · Gold Nisab"
-      shafii: "Shafi'i"
-      gold: Gold
-      hijri: Hijri lunar calendar
     overview:
       identified_unpaid: Identified unpaid Zakat
+      identified_due: Identified Zakat
       estimated_due: Estimated Zakat
+      assessed_due: Assessed Zakat
       unknown_due: Zakat due
-      no_due: No unpaid Zakat identified
+      no_due: No Zakat due for this assessment
       incomplete: The identified amount reflects verified information so far. Some information may still need review.
-      identified_note: Identified obligations and recorded payments are reflected in this amount.
-      none_identified: There are no identified obligations in this snapshot.
+      estimate_note: This amount is an estimate based on the available assessment data.
       calculation_details: View calculation details
       breakdown: Calculation breakdown
       no_breakdown: No breakdown is available yet.
@@ -87,9 +106,10 @@ en:
       unavailable: Combined balances and thresholds will appear here when available.
       combined_balance: Combined eligible balance
       threshold: Gold Nisab value
-      reference: "%{weight} g of 24K gold at %{price} per gram."
-      reference_date: "Price as of %{date}."
-      reference_source: "Source: %{source}."
+      price: Gold price per gram
+      weight: Gold weight used
+      price_date: Pricing date
+      source: Price source
       remaining: "%{amount} remaining to reach Nisab"
       contributors: View contributing accounts
       stale_gold: The reference price is outdated.
@@ -174,6 +194,7 @@ en:
       history: Payment history
       no_obligations: No obligations are available to display.
       no_payments: There are no recorded payments to display.
+      history_unavailable: Payment history is unavailable.
       record: Record payment
       record_help: Record a payment you already made.
       obligation: Obligation

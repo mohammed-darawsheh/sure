@@ -1,31 +1,36 @@
 <% totals = zakat_totals %>
-<% identified = @snapshot.obligations.sum { |obligation| obligation[:amount] } %>
-<% paid = @snapshot.obligations.sum { |obligation| @snapshot.paid_for(obligation) } %>
-<% unknown_due = @snapshot.incomplete? && @snapshot.obligations.empty? %>
+<% contributions = @snapshot.obligations.flat_map { |obligation| zakat_contributions(obligation) } %>
+<% can_preview_payment = @snapshot.outstanding_total&.positive? && !Current.user.guest? %>
 
 <%= render DS::Card.new(class: "gap-4") do %>
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="min-w-0">
       <h2 class="text-sm font-medium text-secondary"><%= zakat_due_heading %></h2>
-      <p class="mt-1 break-words text-4xl font-semibold tabular-nums text-primary privacy-sensitive" data-testid="zakat-outstanding"><%= zakat_money(unknown_due ? nil : @snapshot.outstanding_total) %></p>
-      <% unless @snapshot.status == :unavailable %>
-        <p class="mt-2 max-w-prose text-sm text-secondary"><%= t("zakat.overview.#{@snapshot.incomplete? ? 'incomplete' : (@snapshot.obligations.empty? ? 'none_identified' : 'identified_note')}") %></p>
+      <p class="mt-1 break-words text-4xl font-semibold tabular-nums text-primary privacy-sensitive" data-testid="zakat-outstanding"><%= zakat_money(@snapshot.headline_amount) %></p>
+      <% if @snapshot.status == :incomplete %>
+        <p class="mt-2 max-w-prose text-sm text-secondary"><%= t("zakat.overview.incomplete") %></p>
+      <% elsif @snapshot.status == :estimated %>
+        <p class="mt-2 max-w-prose text-sm text-secondary"><%= t("zakat.overview.estimate_note") %></p>
       <% end %>
     </div>
-    <%= render DS::Pill.new(label: t("zakat.methodology.short"), tone: :gray) %>
+    <% if @snapshot.methodology[:name].present? %>
+      <%= render DS::Pill.new(label: @snapshot.methodology[:name], tone: :gray) %>
+    <% end %>
   </div>
 
   <%= render "stat_grid", stats: [
-    [t("zakat.labels.identified"), zakat_money(unknown_due ? nil : identified)],
-    [t("zakat.labels.paid"), zakat_money(unknown_due ? nil : paid)]
+    [t("zakat.labels.identified"), zakat_money(@snapshot.identified_total)],
+    [t("zakat.labels.paid"), zakat_money(@snapshot.paid_total)]
   ], layout: "@lg:w-fit @lg:gap-x-12" %>
 
-  <% if @snapshot.obligations.any? %>
+  <% if contributions.any? || can_preview_payment %>
     <div class="flex flex-wrap gap-2">
-      <% if @snapshot.outstanding_total.positive? && !Current.user.guest? %>
-        <%= render DS::Link.new(text: t("zakat.payments.record"), icon: "plus", variant: :primary, href: payment_zakat_path, frame: :modal) %>
+      <% if can_preview_payment %>
+        <%= render DS::Link.new(text: t("zakat.payments.record"), icon: "plus", variant: :primary, href: zakat_payment_dialog_path, frame: :modal) %>
       <% end %>
-      <%= render DS::Link.new(text: t("zakat.overview.calculation_details"), variant: :secondary, href: zakat_tab_path(anchor: "zakat-breakdown")) %>
+      <% if contributions.any? %>
+        <%= render DS::Link.new(text: t("zakat.overview.calculation_details"), variant: :secondary, href: zakat_tab_path(anchor: "zakat-breakdown")) %>
+      <% end %>
     </div>
   <% end %>
 <% end %>
@@ -34,7 +39,7 @@
   <%= render "stat_grid", stats: [
     [t("zakat.labels.eligible"), zakat_money(totals[:eligible])],
     [t("zakat.labels.combined_nisab"), @snapshot.nisab_groups.empty? ? t("zakat.labels.unknown") : safe_join(@snapshot.nisab_groups.map { |group| zakat_status_pill(group[:status]) }, " ")],
-    [t("zakat.labels.completed_hawl"), zakat_money((@snapshot.lots.select { |lot| lot[:status] == "completed" }.sum { |lot| lot[:remaining] } if @snapshot.available_balance?))],
+    [t("zakat.labels.completed_hawl"), zakat_money(@snapshot.completed_hawl_total)],
     [t("zakat.labels.pending_hawl"), zakat_money(totals[:pending])]
   ], layout: "@2xl:grid-cols-4" %>
 <% end %>
@@ -43,11 +48,9 @@
   <section id="zakat-breakdown">
     <%= render DS::Card.new(class: "gap-3") do %>
       <h2 class="font-semibold text-primary"><%= t("zakat.overview.breakdown") %></h2>
-      <% if @snapshot.obligations.any? %>
+      <% if contributions.any? %>
         <ul class="divide-y [&>*]:border-primary">
-          <% @snapshot.obligations.each do |obligation| %>
-            <%= render "contributions", obligation: obligation %>
-          <% end %>
+          <%= render "contributions", contributions: contributions %>
         </ul>
       <% else %>
         <p class="text-sm text-secondary"><%= t("zakat.overview.no_breakdown") %></p>

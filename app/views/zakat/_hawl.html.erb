@@ -5,9 +5,8 @@
   </header>
   <%= render DS::Card.new(class: "gap-4") do %>
     <% totals = zakat_totals %>
-    <% completed = @snapshot.lots.select { |lot| lot[:status] == "completed" }.sum { |lot| lot[:remaining] } if @snapshot.available_balance? %>
     <%= render "stat_grid", stats: [
-      [t("zakat.labels.completed_hawl"), zakat_money(completed)],
+      [t("zakat.labels.completed_hawl"), zakat_money(@snapshot.completed_hawl_total)],
       [t("zakat.labels.pending_hawl"), zakat_money(totals[:pending])],
       [t("zakat.statuses.waiting"), zakat_money(totals[:waiting])],
       [t("zakat.statuses.review"), zakat_money(totals[:review])],
@@ -15,6 +14,7 @@
     ], layout: "@3xl:grid-cols-5" %>
     <%= styled_form_with url: zakat_path, method: :get, class: "grid gap-3 @2xl:grid-cols-3 @2xl:items-end" do |form| %>
       <%= form.hidden_field :tab, value: "hawl" %>
+      <%= form.hidden_field :valuation_date, value: @assessment_date, id: nil if @assessment_date %>
       <%= form.select :group, ZakatController::GROUPS.map { |group| [t("zakat.hawl.groups.#{group}"), group] }, { label: t("zakat.hawl.group_by"), selected: @group_by } %>
       <%= form.select :lot_status, ZakatController::LOT_STATUSES.map { |status| [t("zakat.statuses.#{status}"), status] }, { label: t("zakat.labels.status"), include_blank: t("zakat.labels.all"), selected: @lot_status } %>
       <div><%= render DS::Button.new(text: t("zakat.labels.apply"), type: :submit, variant: :primary) %></div>

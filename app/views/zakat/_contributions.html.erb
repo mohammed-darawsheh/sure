@@ -1,14 +1,13 @@
-<% obligation[:contributions].each do |contribution| %>
-  <% asset = @snapshot.assets.find { |item| item[:id] == contribution[:asset_id] } %>
+<% contributions.each do |contribution, asset| %>
   <li class="min-w-0">
     <%= link_to zakat_asset_path(contribution[:asset_id]), class: "focus-ring flex flex-wrap items-center justify-between gap-3 rounded-lg px-1 py-3 hover:bg-surface-hover" do %>
       <div class="flex min-w-0 items-center gap-3">
-        <%= icon(asset ? asset[:icon] : "wallet", class: "shrink-0 text-secondary") %>
+        <%= icon(asset[:icon], class: "shrink-0 text-secondary") %>
         <div class="min-w-0">
-          <p class="break-words text-sm font-medium text-primary"><%= zakat_asset_name(contribution[:asset_id]) %></p>
+          <p class="break-words text-sm font-medium text-primary"><%= asset[:name] %></p>
           <p class="text-xs text-secondary privacy-sensitive">
             <%= t("zakat.overview.included_amount", amount: zakat_money(contribution[:included])) %>
-            <% if asset %> &middot; <%= t("zakat.asset_types.#{asset[:type]}") %><% end %>
+            &middot; <%= t("zakat.asset_types.#{asset[:type]}") %>
           </p>
         </div>
       </div>

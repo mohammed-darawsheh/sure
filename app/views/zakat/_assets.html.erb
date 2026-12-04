@@ -13,6 +13,7 @@
     ], layout: "@2xl:grid-cols-4" %>
     <%= styled_form_with url: zakat_path, method: :get, class: "grid gap-3 @2xl:grid-cols-4 @2xl:items-end" do |form| %>
       <%= form.hidden_field :tab, value: "assets" %>
+      <%= form.hidden_field :valuation_date, value: @assessment_date, id: nil if @assessment_date %>
       <%= form.text_field :q, label: t("zakat.assets.search"), value: @query, type: "search", autocomplete: "off", maxlength: 100 %>
       <%= form.select :type, @snapshot.assets.pluck(:type).uniq.map { |type| [t("zakat.asset_types.#{type}"), type] }, { label: t("zakat.assets.type"), include_blank: t("zakat.labels.all"), selected: @asset_type } %>
       <%= form.select :status, @snapshot.assets.flat_map { |asset| asset[:statuses] }.uniq.map { |status| [t("zakat.statuses.#{status}"), status] }, { label: t("zakat.labels.status"), include_blank: t("zakat.labels.all"), selected: @asset_status } %>

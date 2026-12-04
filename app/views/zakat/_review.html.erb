@@ -9,18 +9,18 @@
   <% end %>
 
   <% @snapshot.reviews.each do |review| %>
-    <%= render DS::Card.new(class: "gap-3") do %>
+    <%= render DS::Card.new(id: zakat_record_id(:review, review), class: "gap-3") do %>
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 class="font-medium text-primary"><%= review[:title] %></h3>
           <p class="text-sm text-secondary"><%= zakat_asset_name(review[:asset_id]) %> &middot; <span class="privacy-sensitive"><%= zakat_money(review[:amount]) %></span></p>
         </div>
-        <%= zakat_status_pill(review[:status] || "review") %>
+        <%= zakat_status_pill(review[:status] == "pending" ? "pending_review" : (review[:status] || "review")) %>
       </div>
       <p class="text-sm text-secondary"><%= review[:explanation] %></p>
       <%= render DS::Link.new(text: t("zakat.assets.inspect"), href: zakat_asset_path(review[:asset_id]), variant: :secondary, class: "self-start") %>
 
-      <% if review[:fields].present? && review[:status] != "pending" && !Current.user.guest? %>
+      <% if review[:fields].present? && !review[:status].in?(%w[pending pending_review resolved]) && !Current.user.guest? %>
         <%= render DS::Disclosure.new(title: t("zakat.review.provide_details"), align: :left) do %>
           <%= styled_form_with url: zakat_tab_path("review"), method: :get, class: "space-y-3", data: { turbo: false } do |form| %>
             <% review[:fields].each do |field| %>

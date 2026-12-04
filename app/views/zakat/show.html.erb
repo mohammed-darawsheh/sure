@@ -14,9 +14,12 @@
     </div>
   </header>
 
+  <%= render "assessment" %>
+  <%= render "warnings" %>
+
   <% if @snapshot.status == :error %>
     <%= render DS::Alert.new(variant: :error, message: t("zakat.error"), live: :polite) %>
-    <%= render DS::Link.new(text: t("zakat.labels.retry"), href: zakat_path, variant: :secondary) %>
+    <%= render DS::Link.new(text: t("zakat.labels.retry"), href: zakat_tab_path, variant: :secondary) %>
   <% else %>
     <nav class="min-w-0" aria-label="<%= t("zakat.labels.section_navigation") %>">
       <%= render DS::SegmentedControl.new(aria_label: t("zakat.labels.section_navigation"), class: "max-w-full flex-wrap") do |nav| %>
@@ -32,10 +35,7 @@
 
     <% if @snapshot.status == :loading %>
       <%= render DS::Alert.new(variant: :info, message: t("zakat.loading"), live: :polite) %>
-    <% elsif @snapshot.status == :unavailable %>
-      <%= render DS::Alert.new(variant: :info, message: t("zakat.unavailable"), live: :polite) %>
-      <%= render @tab %>
-    <% elsif @snapshot.assets.empty? && @tab == "overview" %>
+    <% elsif @snapshot.empty? && @tab == "overview" %>
       <%= render DS::Card.new(class: "items-start gap-3") do %>
         <%= icon "wallet", class: "text-secondary" %>
         <h2 class="font-semibold text-primary"><%= t("zakat.empty.title") %></h2>
@@ -43,6 +43,11 @@
         <%= render DS::Link.new(text: t("zakat.empty.account"), href: new_account_path, variant: :primary) %>
       <% end %>
     <% else %>
+      <% if @snapshot.status == :pending_sync %>
+        <%= render DS::Alert.new(variant: :info, message: t("zakat.pending_sync"), live: :polite) %>
+      <% elsif @snapshot.status == :unavailable && !@invalid_assessment_date %>
+        <%= render DS::Alert.new(variant: :info, message: t("zakat.unavailable"), live: :polite) %>
+      <% end %>
       <%= render @tab %>
     <% end %>
 

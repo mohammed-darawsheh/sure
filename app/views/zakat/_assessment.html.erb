@@ -1,0 +1,20 @@
+<% if @snapshot.historical_assessments? || @invalid_assessment_date %>
+  <%= styled_form_with url: zakat_path, method: :get, class: "flex flex-wrap items-end gap-2" do |form| %>
+    <%= form.hidden_field :tab, value: @tab, id: nil %>
+    <%= form.date_field :valuation_date, label: t("zakat.assessment.date"), value: @assessment_date || @snapshot.as_of, max: Date.current, container_class: "@md:w-56" %>
+    <%= render DS::Button.new(text: t("zakat.assessment.apply"), type: :submit, variant: :secondary) %>
+    <% if @assessment_date %>
+      <%= render DS::Link.new(text: t("zakat.assessment.latest"), href: zakat_tab_path(valuation_date: nil), variant: :ghost) %>
+    <% end %>
+  <% end %>
+<% end %>
+<% if @snapshot.as_of %>
+  <p class="text-sm text-secondary"><%= t("zakat.assessment.as_of", date: zakat_date(@snapshot.as_of)) %></p>
+<% end %>
+
+<% if @invalid_assessment_date %>
+  <%= render DS::Alert.new(variant: :error, message: t("zakat.assessment.invalid_date"), live: :assertive) %>
+<% elsif @assessment_date && !@snapshot.historical_assessments? %>
+  <%= render DS::Alert.new(variant: :info, message: t("zakat.assessment.history_unavailable"), live: :polite) %>
+  <%= render DS::Link.new(text: t("zakat.assessment.latest"), href: zakat_tab_path(valuation_date: nil), variant: :secondary) %>
+<% end %>

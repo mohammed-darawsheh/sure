@@ -5,7 +5,7 @@
     <p class="text-sm text-secondary"><%= t("zakat.nisab.unavailable") %></p>
   <% end %>
   <% @snapshot.nisab_groups.each do |group| %>
-    <div class="space-y-3">
+    <div id="<%= zakat_record_id(:nisab_group, group) %>" class="space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-sm font-medium text-primary"><%= group[:name] %></p>
         <%= zakat_status_pill(group[:status]) %>
@@ -20,11 +20,22 @@
       <% if %w[stale_gold unavailable_gold].include?(group[:price_status]) %>
         <%= render DS::Alert.new(variant: :warning, message: t("zakat.nisab.#{group[:price_status]}")) %>
       <% end %>
-      <p class="text-xs text-secondary">
-        <%= t("zakat.nisab.reference", weight: group[:gold_weight], price: zakat_money(group[:gold_price])) if group[:gold_weight] && group[:gold_price] %>
-        <%= t("zakat.nisab.reference_date", date: zakat_date(group[:priced_at])) if group[:priced_at] %>
-        <%= t("zakat.nisab.reference_source", source: group[:source]) if group[:source].present? %>
-      </p>
+      <% if group.values_at(:gold_weight, :gold_price, :priced_at, :source).any?(&:present?) %>
+        <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-xs text-secondary">
+          <% if group[:gold_price] %>
+            <div><dt><%= t("zakat.nisab.price") %></dt><dd><%= zakat_money(group[:gold_price], currency: group[:gold_currency].presence || @snapshot.currency) %></dd></div>
+          <% end %>
+          <% if group[:gold_weight] %>
+            <div><dt><%= t("zakat.nisab.weight") %></dt><dd><%= t("zakat.assets.grams", weight: group[:gold_weight]) %></dd></div>
+          <% end %>
+          <% if group[:priced_at] %>
+            <div><dt><%= t("zakat.nisab.price_date") %></dt><dd><%= zakat_date(group[:priced_at]) %></dd></div>
+          <% end %>
+          <% if group[:source].present? %>
+            <div><dt><%= t("zakat.nisab.source") %></dt><dd><%= group[:source] %></dd></div>
+          <% end %>
+        </dl>
+      <% end %>
       <%= render DS::Disclosure.new(title: t("zakat.nisab.contributors"), align: :left) do %>
         <ul class="divide-y [&>*]:border-primary">
           <% @snapshot.assets.select { |asset| asset[:group_id] == group[:id] }.each do |asset| %>

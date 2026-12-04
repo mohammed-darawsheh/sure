@@ -1,4 +1,4 @@
-<%= render DS::Disclosure.new(title: zakat_asset_name(lot[:asset_id]), align: :right, variant: variant) do |details| %>
+<%= render DS::Disclosure.new(id: zakat_record_id(:lot, lot), title: zakat_asset_name(lot[:asset_id]), align: :right, variant: variant) do |details| %>
   <% details.with_summary_content do %>
     <div class="min-w-0">
       <p class="break-words text-sm font-medium text-primary"><%= zakat_asset_name(lot[:asset_id]) %></p>

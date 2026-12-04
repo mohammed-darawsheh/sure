@@ -1,8 +1,11 @@
 <%= render DS::Dialog.new(disable_frame: !turbo_frame_request?) do |dialog| %>
   <% dialog.with_header(title: t("zakat.payments.record"), subtitle: t("zakat.payments.record_help")) %>
   <% dialog.with_body do %>
+    <% if @invalid_assessment_date %>
+      <%= render DS::Alert.new(variant: :error, message: t("zakat.assessment.invalid_date"), live: :assertive) %>
+    <% end %>
     <%= styled_form_with url: zakat_tab_path("payments"), method: :get, class: "space-y-3", data: { turbo: false } do |form| %>
-      <%= form.select :obligation, @snapshot.obligations.select { |obligation| @snapshot.outstanding(obligation).positive? }.map { |obligation| [t("zakat.payments.obligation_option", date: zakat_date(obligation[:date]), amount: zakat_money(@snapshot.outstanding(obligation))), obligation[:id]] }, { label: t("zakat.payments.obligation"), selected: @obligation_id, include_blank: t("zakat.labels.select_option") }, disabled: true %>
+      <%= form.select :obligation, @snapshot.obligations.select { |obligation| @snapshot.outstanding(obligation)&.positive? }.map { |obligation| [t("zakat.payments.obligation_option", date: zakat_date(obligation[:date]), amount: zakat_money(@snapshot.outstanding(obligation))), obligation[:id]] }, { label: t("zakat.payments.obligation"), selected: @obligation_id, include_blank: t("zakat.labels.select_option") }, disabled: true %>
       <div class="grid gap-3 sm:grid-cols-2">
         <%= form.number_field :amount, label: t("zakat.payments.amount"), min: 0.01, step: 0.01, disabled: true %>
         <%= form.date_field :paid_on, label: t("zakat.labels.date"), max: Date.current, disabled: true %>

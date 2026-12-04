@@ -1,6 +1,10 @@
 module ZakatHelper
-  def zakat_tab_path(tab = @tab, **options)
-    zakat_path(tab: (tab unless tab == "overview"), **options)
+  def zakat_tab_path(tab = @tab, valuation_date: @assessment_date, **options)
+    zakat_path(tab: (tab unless tab == "overview"), valuation_date: valuation_date, **options)
+  end
+
+  def zakat_payment_dialog_path(**options)
+    payment_zakat_path(valuation_date: @assessment_date, **options)
   end
 
   def zakat_money(value, currency: @snapshot.currency)
@@ -16,8 +20,19 @@ module ZakatHelper
     asset&.fetch(:name, nil) || t("zakat.assets.unavailable_asset")
   end
 
+  def zakat_contributions(obligation)
+    Array(obligation[:contributions]).filter_map do |contribution|
+      asset = @snapshot.assets.find { |item| item[:id] == contribution[:asset_id] }
+      [ contribution, asset ] if asset
+    end
+  end
+
   def zakat_asset_path(id)
     zakat_tab_path("assets", asset: id, anchor: "asset-#{id}")
+  end
+
+  def zakat_record_id(type, record)
+    "zakat-#{type}-#{record[:id]}" if record[:id].present?
   end
 
   def zakat_status_pill(status)
@@ -26,7 +41,15 @@ module ZakatHelper
     when "review", "waiting", "pending", "partial", "interrupted", "uncertain", "deferred", "stale_gold", "partial_payment", "overdue" then :amber
     else :gray
     end
-    render DS::Pill.new(label: t("zakat.statuses.#{status}"), tone: tone)
+    label = t("zakat.statuses.#{status.presence || 'unknown'}", default: t("zakat.statuses.unknown"))
+    render DS::Pill.new(label: label, tone: tone)
+  end
+
+  def zakat_warning_text(warning)
+    message = t("zakat.warnings.codes.#{warning[:code]}", default: t("zakat.warnings.other"))
+    asset = @snapshot.assets.find { |item| item[:id] == warning[:account_id] }
+    date = zakat_date(warning[:date]) if warning[:date]
+    [ message, asset&.fetch(:name, nil), date ].compact.join(" · ")
   end
 
   def zakat_assets
@@ -38,9 +61,10 @@ module ZakatHelper
   end
 
   def zakat_totals
+    balances_available = @snapshot.available_balance? && @snapshot.assets.any?
     %i[value eligible included pending excluded review waiting].index_with do |field|
       values = @snapshot.assets.map { |asset| asset[field] }
-      values.sum if @snapshot.available_balance? && values.none?(&:nil?)
+      values.sum if balances_available && values.none?(&:nil?)
     end
   end
 
@@ -68,19 +92,26 @@ module ZakatHelper
   end
 
   def zakat_due_heading
-    if @snapshot.incomplete? && @snapshot.obligations.empty?
-      t("zakat.overview.unknown_due")
+    key = if @snapshot.outstanding_total
+      :identified_unpaid
+    elsif @snapshot.identified_total
+      :identified_due
+    elsif @snapshot.headline_amount.nil?
+      :unknown_due
     elsif @snapshot.status == :estimated
-      t("zakat.overview.estimated_due")
-    elsif @snapshot.obligations.any?
-      t("zakat.overview.identified_unpaid")
+      :estimated_due
+    elsif @snapshot.headline_amount.zero?
+      :no_due
     else
-      t("zakat.overview.no_due")
+      :assessed_due
     end
+    t("zakat.overview.#{key}")
   end
 
   def zakat_obligation_status(obligation)
-    return "paid" if @snapshot.outstanding(obligation).zero?
+    remaining = @snapshot.outstanding(obligation)
+    return "unknown" if remaining.nil?
+    return "paid" if remaining.zero?
     return "overdue" if obligation[:overdue]
     return "partial_payment" if @snapshot.paid_for(obligation).positive?
 
