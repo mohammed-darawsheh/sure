@@ -1,0 +1,211 @@
+en:
+  zakat:
+    title: Zakat Lens
+    subtitle: Understand and track your Zakat obligations.
+    unavailable: Zakat data will appear here when the calculation is available.
+    loading: Zakat information is loading.
+    error: Zakat information could not be loaded.
+    tabs:
+      overview: Overview
+      assets: Assets & Accounts
+      hawl: Hawl Tracker
+      review: Needs Review
+      payments: Payments & History
+    labels:
+      unknown: Unavailable
+      unknown_date: Date unavailable
+      not_applicable: Not applicable
+      date: Date
+      status: Status
+      all: All
+      apply: Apply filters
+      clear: Clear
+      close: Close
+      retry: Try again
+      select_option: Select an option
+      no_results: No matches for these filters.
+      section_navigation: Zakat sections
+      view_all: View all
+      view_transaction: View transaction
+      total_assets: Total assets
+      eligible: Eligible wealth
+      identified: Identified Zakat
+      outstanding: Outstanding Zakat
+      paid: Amount paid
+      combined_nisab: Combined Nisab
+      completed_hawl: Completed Hawl
+      pending_hawl: Pending Hawl
+      actions_unavailable: Saving will be available when Zakat is connected.
+    statuses:
+      unknown: Unknown
+      met: Threshold reached
+      below_nisab: Below threshold
+      included: Included now
+      pending: Pending Hawl
+      waiting: Waiting for Nisab
+      completed: Completed Hawl
+      interrupted: Interrupted Hawl
+      restarted: Hawl restarted
+      transfer: Tracking preserved
+      excluded: Excluded
+      review: Needs review
+      partial: Partially included
+      partial_payment: Partially paid
+      uncertain: Uncertain
+      deferred: Deferred
+      pending_review: Pending classification
+      pending_confirmation: Pending confirmation
+      unpaid: Unpaid
+      paid: Paid
+      overdue: Overdue
+      stale_gold: Gold price outdated
+      no_longer_held: No longer held
+    methodology:
+      short: "Shafi'i methodology · Gold Nisab"
+      shafii: "Shafi'i"
+      gold: Gold
+      hijri: Hijri lunar calendar
+    overview:
+      identified_unpaid: Identified unpaid Zakat
+      estimated_due: Estimated Zakat
+      unknown_due: Zakat due
+      no_due: No unpaid Zakat identified
+      incomplete: The identified amount reflects verified information so far. Some information may still need review.
+      identified_note: Identified obligations and recorded payments are reflected in this amount.
+      none_identified: There are no identified obligations in this snapshot.
+      calculation_details: View calculation details
+      breakdown: Calculation breakdown
+      no_breakdown: No breakdown is available yet.
+      included_amount: "%{amount} included"
+      eligibility: Wealth eligibility
+      upcoming: Upcoming Zakat
+      no_upcoming: No upcoming estimates are available.
+      review_items: Review items
+      review_note: Add missing information so your Zakat can be evaluated.
+    nisab:
+      explanation: Eligible cash and bank accounts in the same ownership group are considered together. Individual balances contribute to the group total.
+      unavailable: Combined balances and thresholds will appear here when available.
+      combined_balance: Combined eligible balance
+      threshold: Gold Nisab value
+      reference: "%{weight} g of 24K gold at %{price} per gram."
+      reference_date: "Price as of %{date}."
+      reference_source: "Source: %{source}."
+      remaining: "%{amount} remaining to reach Nisab"
+      contributors: View contributing accounts
+      stale_gold: The reference price is outdated.
+      unavailable_gold: The reference price is unavailable.
+    assets:
+      description: See which assets were included and why each asset has its current status.
+      search: Search assets
+      type: Asset type
+      contribution: "Zakat: %{amount}"
+      inspect: View asset details
+      unavailable_asset: Asset unavailable
+      empty: No assets are available to display.
+      purpose: Ownership purpose
+      gold_weight: Gold weight
+      gold_purity: Gold purity
+      grams: "%{weight} g"
+    asset_types:
+      depository: Bank account
+      cash: Cash
+      property: Property
+      vehicle: Vehicle
+      precious_metals: Precious metals
+      investment: Investment
+      crypto: Cryptocurrency
+      silver: Silver
+      business: Business assets
+      inventory: Trade inventory
+      receivables: Receivables
+      other_asset: Other assets
+      liability: Liability
+    sources:
+      salary: Salary
+      freelance: Freelance income
+      gift: Gift
+      inheritance: Inheritance
+      rental: Rental income
+      transfer: Internal transfer
+      trade: Trade profit
+      loan: Loan received
+      refund: Refund
+      unknown: Unknown source
+      spending: Outgoing transaction
+      existing_balance: Existing balance
+    hawl:
+      description: Track when eligible funds may complete their holding period.
+      lots: Tracked funds
+      next_maturity: Next expected maturity
+      history: Combined Nisab history
+      no_history: No threshold history is available.
+      transfer_info: Tracking history can follow funds moved between your own eligible accounts.
+      group_by: Group by
+      empty: No tracking information is available.
+      groups:
+        maturity: Expected maturity
+        account: Account
+        status: Status
+        source: Source of funds
+      original_amount: Original amount
+      acquired: Acquired
+      started: Hawl started
+      maturity: Expected maturity
+      progress: Hawl progress
+      potential: Potential Zakat
+      maturing_amount: "%{amount} expected to complete Hawl"
+      estimate: "Estimated Zakat: %{amount}"
+      estimate_note: Estimates can change with financial activity or eligibility.
+      hijri_date: "%{day} %{month} %{year} AH"
+      months:
+        ramadan: Ramadan
+    review:
+      description: Review assets or transactions that need more information.
+      empty: No review information is available yet.
+      caught_up: There are no items to review.
+      count:
+        one: "%{count} item needs attention"
+        other: "%{count} items need attention"
+      provide_details: Provide details
+      save: Save response
+    payments:
+      description: Review identified obligations and payment history.
+      obligations: Identified obligations
+      history: Payment history
+      no_obligations: No obligations are available to display.
+      no_payments: There are no recorded payments to display.
+      record: Record payment
+      record_help: Record a payment you already made.
+      obligation: Obligation
+      obligation_option: "%{date} · %{amount} outstanding"
+      amount: Payment amount
+      note: Note
+    settings:
+      title: Settings
+      method: Methodology
+      nisab: Monetary Nisab
+      calendar: Calendar
+      currency: Display currency
+      preferences_help: Display currency follows your Sure family settings.
+    guide:
+      title: Guide
+      topics:
+        zakat:
+          title: How to read your Zakat summary
+          body: The summary shows identified obligations, recorded payments, and the amount still outstanding.
+        nisab:
+          title: What is Nisab?
+          body: Nisab is a threshold used when evaluating eligible wealth. Eligible balances can be grouped by owner and asset type.
+        hawl:
+          title: What is Hawl?
+          body: Hawl is the applicable holding period. Different funds in the same account can have different dates or tracking statuses.
+        eligibility:
+          title: Why do assets need review?
+          body: Details like ownership, how an asset is used, or when it was acquired can affect how the asset is assessed.
+        estimates:
+          title: Why can upcoming amounts change?
+          body: Upcoming amounts depend on future balances, eligibility, and available information.
+    empty:
+      title: No assets to review
+      body: Add an account in Sure to see it here when Zakat information is available.
+      account: Add an account

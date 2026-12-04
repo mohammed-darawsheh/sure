@@ -1,0 +1,7 @@
+<% if lot[:hijri] %>
+  <% day, month, year = lot[:hijri] %>
+  <%= t("zakat.hawl.hijri_date", day: day, month: t("zakat.hawl.months.#{month}"), year: year) %>
+  <span class="text-secondary">(<%= zakat_date(lot[:maturity]) %>)</span>
+<% else %>
+  <%= zakat_date(lot[:maturity]) %>
+<% end %>

@@ -1,0 +1,64 @@
+<section class="space-y-4">
+  <header class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h2 class="text-lg font-semibold text-primary"><%= t("zakat.tabs.payments") %></h2>
+      <p class="text-sm text-secondary"><%= t("zakat.payments.description") %></p>
+    </div>
+    <% unless Current.user.guest? %>
+      <%= render DS::Link.new(text: t("zakat.payments.record"), variant: :secondary, icon: "plus", href: payment_zakat_path, frame: :modal) %>
+    <% end %>
+  </header>
+  <%= render DS::Card.new do %>
+    <% known = @snapshot.available_balance? && (!@snapshot.incomplete? || @snapshot.obligations.any?) %>
+    <%= render "stat_grid", stats: [
+      [t("zakat.labels.outstanding"), zakat_money(known ? @snapshot.outstanding_total : nil)],
+      [t("zakat.labels.identified"), zakat_money(known ? @snapshot.obligations.sum { |item| item[:amount] } : nil)],
+      [t("zakat.labels.paid"), zakat_money(known ? @snapshot.obligations.sum { |item| @snapshot.paid_for(item) } : nil)]
+    ], layout: "@xl:grid-cols-3" %>
+  <% end %>
+
+  <%= render DS::Card.new(class: "gap-3") do %>
+    <h3 class="font-medium text-primary"><%= t("zakat.payments.obligations") %></h3>
+    <% if @snapshot.obligations.empty? %>
+      <p class="text-sm text-secondary"><%= t("zakat.payments.no_obligations") %></p>
+    <% end %>
+    <% @snapshot.obligations.each do |obligation| %>
+      <%= render DS::Disclosure.new(title: zakat_date(obligation[:date])) do |details| %>
+        <% details.with_summary_content do %>
+          <p class="text-sm font-medium text-primary"><%= zakat_date(obligation[:date]) %></p>
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <span class="text-sm text-primary privacy-sensitive"><%= zakat_money(@snapshot.outstanding(obligation)) %></span>
+            <%= zakat_status_pill(zakat_obligation_status(obligation)) %>
+            <%= disclosure_chevron %>
+          </div>
+        <% end %>
+        <div class="space-y-3 px-3 pb-2">
+          <%= render "stat_grid", stats: [
+            [t("zakat.labels.identified"), zakat_money(obligation[:amount])],
+            [t("zakat.labels.paid"), zakat_money(@snapshot.paid_for(obligation))],
+            [t("zakat.labels.outstanding"), zakat_money(@snapshot.outstanding(obligation))]
+          ], layout: "@xl:grid-cols-3" %>
+          <% if obligation[:contributions].present? %>
+            <ul class="divide-y [&>*]:border-primary"><%= render "contributions", obligation: obligation %></ul>
+          <% end %>
+          <% if @snapshot.outstanding(obligation).positive? && !Current.user.guest? %>
+            <%= render DS::Link.new(text: t("zakat.payments.record"), href: payment_zakat_path(obligation_id: obligation[:id]), variant: :secondary, frame: :modal) %>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <%= render DS::Card.new(class: "gap-3") do %>
+    <h3 class="font-medium text-primary"><%= t("zakat.payments.history") %></h3>
+    <% if @snapshot.payments.any? %>
+      <%= render DS::Table.new(rows: @snapshot.payments, label: t("zakat.payments.history")) do |table| %>
+        <% table.with_column(t("zakat.labels.date")) { |payment| zakat_date(payment[:date]) } %>
+        <% table.with_column(t("zakat.payments.amount"), numeric: true, class: "privacy-sensitive") { |payment| zakat_money(payment[:amount]) } %>
+        <% table.with_column(t("zakat.payments.note")) { |payment| payment[:note].presence || t("zakat.labels.not_applicable") } %>
+      <% end %>
+    <% else %>
+      <p class="text-sm text-secondary"><%= t("zakat.payments.no_payments") %></p>
+    <% end %>
+  <% end %>
+</section>

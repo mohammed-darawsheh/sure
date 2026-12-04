@@ -1,0 +1,40 @@
+<%= render DS::Card.new(class: "gap-3") do %>
+  <h2 class="font-semibold text-primary"><%= t("zakat.labels.combined_nisab") %></h2>
+  <p class="text-sm text-secondary"><%= t("zakat.nisab.explanation") %></p>
+  <% if @snapshot.nisab_groups.empty? %>
+    <p class="text-sm text-secondary"><%= t("zakat.nisab.unavailable") %></p>
+  <% end %>
+  <% @snapshot.nisab_groups.each do |group| %>
+    <div class="space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-sm font-medium text-primary"><%= group[:name] %></p>
+        <%= zakat_status_pill(group[:status]) %>
+      </div>
+      <%= render "stat_grid", stats: [
+        [t("zakat.nisab.combined_balance"), zakat_money(group[:balance])],
+        [t("zakat.nisab.threshold"), zakat_money(group[:threshold])]
+      ] %>
+      <% if group[:remaining] %>
+        <p class="text-sm text-secondary privacy-sensitive"><%= t("zakat.nisab.remaining", amount: zakat_money(group[:remaining])) %></p>
+      <% end %>
+      <% if %w[stale_gold unavailable_gold].include?(group[:price_status]) %>
+        <%= render DS::Alert.new(variant: :warning, message: t("zakat.nisab.#{group[:price_status]}")) %>
+      <% end %>
+      <p class="text-xs text-secondary">
+        <%= t("zakat.nisab.reference", weight: group[:gold_weight], price: zakat_money(group[:gold_price])) if group[:gold_weight] && group[:gold_price] %>
+        <%= t("zakat.nisab.reference_date", date: zakat_date(group[:priced_at])) if group[:priced_at] %>
+        <%= t("zakat.nisab.reference_source", source: group[:source]) if group[:source].present? %>
+      </p>
+      <%= render DS::Disclosure.new(title: t("zakat.nisab.contributors"), align: :left) do %>
+        <ul class="divide-y [&>*]:border-primary">
+          <% @snapshot.assets.select { |asset| asset[:group_id] == group[:id] }.each do |asset| %>
+            <li class="flex flex-wrap justify-between gap-2 py-2 text-sm">
+              <%= render DS::Link.new(text: zakat_asset_name(asset[:id]), href: zakat_asset_path(asset[:id])) %>
+              <span class="tabular-nums text-primary privacy-sensitive"><%= zakat_money(group[:status] == "unknown" ? nil : asset[:eligible]) %></span>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>

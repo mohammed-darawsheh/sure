@@ -1,0 +1,121 @@
+<% totals = zakat_totals %>
+<% identified = @snapshot.obligations.sum { |obligation| obligation[:amount] } %>
+<% paid = @snapshot.obligations.sum { |obligation| @snapshot.paid_for(obligation) } %>
+<% unknown_due = @snapshot.incomplete? && @snapshot.obligations.empty? %>
+
+<%= render DS::Card.new(class: "gap-4") do %>
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0">
+      <h2 class="text-sm font-medium text-secondary"><%= zakat_due_heading %></h2>
+      <p class="mt-1 break-words text-4xl font-semibold tabular-nums text-primary privacy-sensitive" data-testid="zakat-outstanding"><%= zakat_money(unknown_due ? nil : @snapshot.outstanding_total) %></p>
+      <% unless @snapshot.status == :unavailable %>
+        <p class="mt-2 max-w-prose text-sm text-secondary"><%= t("zakat.overview.#{@snapshot.incomplete? ? 'incomplete' : (@snapshot.obligations.empty? ? 'none_identified' : 'identified_note')}") %></p>
+      <% end %>
+    </div>
+    <%= render DS::Pill.new(label: t("zakat.methodology.short"), tone: :gray) %>
+  </div>
+
+  <%= render "stat_grid", stats: [
+    [t("zakat.labels.identified"), zakat_money(unknown_due ? nil : identified)],
+    [t("zakat.labels.paid"), zakat_money(unknown_due ? nil : paid)]
+  ], layout: "@lg:w-fit @lg:gap-x-12" %>
+
+  <% if @snapshot.obligations.any? %>
+    <div class="flex flex-wrap gap-2">
+      <% if @snapshot.outstanding_total.positive? && !Current.user.guest? %>
+        <%= render DS::Link.new(text: t("zakat.payments.record"), icon: "plus", variant: :primary, href: payment_zakat_path, frame: :modal) %>
+      <% end %>
+      <%= render DS::Link.new(text: t("zakat.overview.calculation_details"), variant: :secondary, href: zakat_tab_path(anchor: "zakat-breakdown")) %>
+    </div>
+  <% end %>
+<% end %>
+
+<%= render DS::Card.new do %>
+  <%= render "stat_grid", stats: [
+    [t("zakat.labels.eligible"), zakat_money(totals[:eligible])],
+    [t("zakat.labels.combined_nisab"), @snapshot.nisab_groups.empty? ? t("zakat.labels.unknown") : safe_join(@snapshot.nisab_groups.map { |group| zakat_status_pill(group[:status]) }, " ")],
+    [t("zakat.labels.completed_hawl"), zakat_money((@snapshot.lots.select { |lot| lot[:status] == "completed" }.sum { |lot| lot[:remaining] } if @snapshot.available_balance?))],
+    [t("zakat.labels.pending_hawl"), zakat_money(totals[:pending])]
+  ], layout: "@2xl:grid-cols-4" %>
+<% end %>
+
+<div class="grid min-w-0 items-start gap-4 @4xl:grid-cols-2">
+  <section id="zakat-breakdown">
+    <%= render DS::Card.new(class: "gap-3") do %>
+      <h2 class="font-semibold text-primary"><%= t("zakat.overview.breakdown") %></h2>
+      <% if @snapshot.obligations.any? %>
+        <ul class="divide-y [&>*]:border-primary">
+          <% @snapshot.obligations.each do |obligation| %>
+            <%= render "contributions", obligation: obligation %>
+          <% end %>
+        </ul>
+      <% else %>
+        <p class="text-sm text-secondary"><%= t("zakat.overview.no_breakdown") %></p>
+      <% end %>
+    <% end %>
+  </section>
+  <%= render "nisab" %>
+</div>
+
+<div class="grid min-w-0 items-start gap-4 @4xl:grid-cols-2">
+  <%= render DS::Card.new(class: "gap-3") do %>
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 class="font-semibold text-primary"><%= t("zakat.overview.eligibility") %></h2>
+      <p class="text-sm tabular-nums text-secondary privacy-sensitive"><%= zakat_money(totals[:value]) %></p>
+    </div>
+    <% stats = zakat_breakdown_stats %>
+    <% colors = { included: "bg-success", pending: "bg-warning", waiting: "bg-info", excluded: "bg-surface-inset", review: "bg-destructive" } %>
+    <% if stats.any? %>
+      <div class="flex h-2 gap-0.5 overflow-hidden rounded-full bg-surface-inset" aria-hidden="true">
+        <% stats.each do |kind, amount| %>
+          <span class="<%= colors[kind] %> rounded-full" style="flex: <%= amount %> 1 0%"></span>
+        <% end %>
+      </div>
+      <dl class="divide-y [&>*]:border-primary">
+        <% stats.each do |kind, amount| %>
+          <div class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            <dt class="flex items-center gap-2 text-secondary"><span aria-hidden="true" class="size-2 rounded-full <%= colors[kind] %>"></span><%= t("zakat.statuses.#{kind}") %></dt>
+            <dd class="font-medium tabular-nums text-primary privacy-sensitive"><%= zakat_money(amount) %></dd>
+          </div>
+        <% end %>
+      </dl>
+    <% else %>
+      <p class="text-sm text-secondary"><%= t("zakat.overview.no_breakdown") %></p>
+    <% end %>
+  <% end %>
+
+  <%= render DS::Card.new(class: "gap-3") do %>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="font-semibold text-primary"><%= t("zakat.overview.upcoming") %></h2>
+      <%= render DS::Link.new(text: t("zakat.labels.view_all"), href: zakat_tab_path("hawl"), variant: :ghost, size: :sm) %>
+    </div>
+    <% upcoming = zakat_upcoming %>
+    <% if upcoming.any? %>
+      <ul class="divide-y [&>*]:border-primary">
+        <% upcoming.first(3).each do |lot| %>
+          <li class="flex flex-wrap justify-between gap-2 py-2">
+            <div>
+              <p class="text-sm font-medium text-primary"><%= zakat_asset_name(lot[:asset_id]) %></p>
+              <p class="text-xs text-secondary"><%= render "lot_date", lot: lot %></p>
+              <p class="text-xs text-secondary privacy-sensitive"><%= t("zakat.hawl.maturing_amount", amount: zakat_money(lot[:remaining])) %></p>
+            </div>
+            <p class="text-sm text-secondary privacy-sensitive"><%= t("zakat.hawl.estimate", amount: zakat_money(lot[:potential])) %></p>
+          </li>
+        <% end %>
+      </ul>
+      <p class="text-xs text-secondary"><%= t("zakat.hawl.estimate_note") %></p>
+    <% else %>
+      <p class="text-sm text-secondary"><%= t("zakat.overview.no_upcoming") %></p>
+    <% end %>
+  <% end %>
+</div>
+
+<% if @snapshot.pending_reviews.any? %>
+  <%= render DS::Card.new(class: "flex-row flex-wrap items-center justify-between gap-3") do %>
+    <div>
+      <h2 class="font-semibold text-primary"><%= t("zakat.review.count", count: @snapshot.pending_reviews.size) %></h2>
+      <p class="text-sm text-secondary"><%= t("zakat.overview.review_note") %></p>
+    </div>
+    <%= render DS::Link.new(text: t("zakat.overview.review_items"), href: zakat_tab_path("review"), variant: :secondary, icon: "list-checks") %>
+  <% end %>
+<% end %>

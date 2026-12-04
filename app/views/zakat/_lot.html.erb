@@ -1,0 +1,31 @@
+<%= render DS::Disclosure.new(title: zakat_asset_name(lot[:asset_id]), align: :right, variant: variant) do |details| %>
+  <% details.with_summary_content do %>
+    <div class="min-w-0">
+      <p class="break-words text-sm font-medium text-primary"><%= zakat_asset_name(lot[:asset_id]) %></p>
+      <p class="text-xs text-secondary"><%= t("zakat.sources.#{lot[:source]}") %></p>
+    </div>
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      <span class="text-sm tabular-nums text-primary privacy-sensitive"><%= zakat_money(lot[:remaining]) %></span>
+      <%= zakat_status_pill(lot[:status]) %>
+      <%= disclosure_chevron %>
+    </div>
+  <% end %>
+  <div class="space-y-3 px-3 pb-2">
+    <%= render "stat_grid", stats: [
+      [t("zakat.hawl.original_amount"), zakat_money(lot[:original])],
+      [t("zakat.hawl.acquired"), zakat_date(lot[:acquired])],
+      [t("zakat.hawl.started"), zakat_date(lot[:started])],
+      [t("zakat.hawl.maturity"), render("lot_date", lot: lot)],
+      [t("zakat.hawl.progress"), lot[:progress] ? number_to_percentage(lot[:progress], precision: 0) : t("zakat.labels.unknown")],
+      [t("zakat.labels.identified"), zakat_money(lot[:identified])],
+      [t("zakat.hawl.potential"), zakat_money(lot[:potential])]
+    ], layout: "@2xl:grid-cols-3" %>
+    <% if lot[:explanation].present? %><p class="text-sm text-secondary"><%= lot[:explanation] %></p><% end %>
+    <div class="flex flex-wrap gap-2">
+      <%= render DS::Link.new(text: t("zakat.assets.inspect"), href: zakat_asset_path(lot[:asset_id]), variant: :secondary) unless @tab == "assets" %>
+      <% if lot[:transaction_path].present? %>
+        <%= render DS::Link.new(text: t("zakat.labels.view_transaction"), href: lot[:transaction_path], variant: :secondary, frame: :drawer) %>
+      <% end %>
+    </div>
+  </div>
+<% end %>

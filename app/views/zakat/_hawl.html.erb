@@ -1,0 +1,50 @@
+<section class="space-y-4">
+  <header>
+    <h2 class="text-lg font-semibold text-primary"><%= t("zakat.tabs.hawl") %></h2>
+    <p class="text-sm text-secondary"><%= t("zakat.hawl.description") %></p>
+  </header>
+  <%= render DS::Card.new(class: "gap-4") do %>
+    <% totals = zakat_totals %>
+    <% completed = @snapshot.lots.select { |lot| lot[:status] == "completed" }.sum { |lot| lot[:remaining] } if @snapshot.available_balance? %>
+    <%= render "stat_grid", stats: [
+      [t("zakat.labels.completed_hawl"), zakat_money(completed)],
+      [t("zakat.labels.pending_hawl"), zakat_money(totals[:pending])],
+      [t("zakat.statuses.waiting"), zakat_money(totals[:waiting])],
+      [t("zakat.statuses.review"), zakat_money(totals[:review])],
+      [t("zakat.hawl.next_maturity"), zakat_date(zakat_upcoming.first&.dig(:maturity))]
+    ], layout: "@3xl:grid-cols-5" %>
+    <%= styled_form_with url: zakat_path, method: :get, class: "grid gap-3 @2xl:grid-cols-3 @2xl:items-end" do |form| %>
+      <%= form.hidden_field :tab, value: "hawl" %>
+      <%= form.select :group, ZakatController::GROUPS.map { |group| [t("zakat.hawl.groups.#{group}"), group] }, { label: t("zakat.hawl.group_by"), selected: @group_by } %>
+      <%= form.select :lot_status, ZakatController::LOT_STATUSES.map { |status| [t("zakat.statuses.#{status}"), status] }, { label: t("zakat.labels.status"), include_blank: t("zakat.labels.all"), selected: @lot_status } %>
+      <div><%= render DS::Button.new(text: t("zakat.labels.apply"), type: :submit, variant: :primary) %></div>
+    <% end %>
+  <% end %>
+
+  <% groups = zakat_lot_groups %>
+  <% if groups.empty? %>
+    <%= render DS::EmptyState.new(icon: "inbox", title: t(@snapshot.lots.empty? ? "zakat.hawl.empty" : "zakat.labels.no_results")) %>
+  <% else %>
+    <% groups.each do |label, lots| %>
+      <%= render DS::Card.new(class: "gap-3") do %>
+        <h3 class="font-medium text-primary"><%= label %></h3>
+        <% lots.each do |lot| %><%= render "lot", lot: lot, variant: :default %><% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <%= render DS::Card.new(class: "gap-3") do %>
+    <h3 class="font-medium text-primary"><%= t("zakat.hawl.history") %></h3>
+    <p class="text-sm text-secondary"><%= t("zakat.hawl.transfer_info") %></p>
+    <% if @snapshot.nisab_history.any? %>
+      <%= render DS::Table.new(rows: @snapshot.nisab_history, label: t("zakat.hawl.history")) do |table| %>
+        <% table.with_column(t("zakat.labels.date")) { |event| zakat_date(event[:date]) } %>
+        <% table.with_column(t("zakat.nisab.combined_balance"), numeric: true, class: "privacy-sensitive") { |event| zakat_money(event[:balance]) } %>
+        <% table.with_column(t("zakat.nisab.threshold"), numeric: true, class: "privacy-sensitive") { |event| zakat_money(event[:threshold]) } %>
+        <% table.with_column(t("zakat.labels.status")) { |event| zakat_status_pill(event[:status]) } %>
+      <% end %>
+    <% else %>
+      <p class="text-sm text-secondary"><%= t("zakat.hawl.no_history") %></p>
+    <% end %>
+  <% end %>
+</section>

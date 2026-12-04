@@ -1,0 +1,59 @@
+<section class="space-y-4">
+  <header>
+    <h2 class="text-lg font-semibold text-primary"><%= t("zakat.tabs.assets") %></h2>
+    <p class="text-sm text-secondary"><%= t("zakat.assets.description") %></p>
+  </header>
+  <%= render DS::Card.new(class: "gap-4") do %>
+    <% totals = zakat_totals %>
+    <%= render "stat_grid", stats: [
+      [t("zakat.labels.total_assets"), zakat_money(totals[:value])],
+      [t("zakat.labels.eligible"), zakat_money(totals[:eligible])],
+      [t("zakat.statuses.excluded"), zakat_money(totals[:excluded])],
+      [t("zakat.statuses.review"), zakat_money(totals[:review])]
+    ], layout: "@2xl:grid-cols-4" %>
+    <%= styled_form_with url: zakat_path, method: :get, class: "grid gap-3 @2xl:grid-cols-4 @2xl:items-end" do |form| %>
+      <%= form.hidden_field :tab, value: "assets" %>
+      <%= form.text_field :q, label: t("zakat.assets.search"), value: @query, type: "search", autocomplete: "off", maxlength: 100 %>
+      <%= form.select :type, @snapshot.assets.pluck(:type).uniq.map { |type| [t("zakat.asset_types.#{type}"), type] }, { label: t("zakat.assets.type"), include_blank: t("zakat.labels.all"), selected: @asset_type } %>
+      <%= form.select :status, @snapshot.assets.flat_map { |asset| asset[:statuses] }.uniq.map { |status| [t("zakat.statuses.#{status}"), status] }, { label: t("zakat.labels.status"), include_blank: t("zakat.labels.all"), selected: @asset_status } %>
+      <div class="flex flex-wrap items-center gap-2">
+        <%= render DS::Button.new(text: t("zakat.labels.apply"), type: :submit, variant: :primary) %>
+        <% if @query.present? || @asset_type || @asset_status %>
+          <%= render DS::Link.new(text: t("zakat.labels.clear"), href: zakat_tab_path("assets"), variant: :ghost) %>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+
+  <% assets = zakat_assets %>
+  <% if assets.empty? %>
+    <%= render DS::EmptyState.new(icon: "inbox", title: t(@snapshot.assets.empty? ? "zakat.assets.empty" : "zakat.labels.no_results")) %>
+  <% else %>
+    <% assets.each do |asset| %>
+      <%= render DS::Disclosure.new(id: "asset-#{asset[:id]}", title: asset[:name], variant: :card, open: @asset == asset[:id]) do |details| %>
+        <% details.with_summary_content do %>
+          <div class="grid min-w-0 grid-cols-[1fr_auto] items-center gap-3">
+            <div class="flex min-w-0 items-start gap-2">
+              <%= icon asset[:icon], class: "shrink-0 text-secondary" %>
+              <div class="min-w-0 space-y-1">
+                <p class="break-words text-sm font-medium text-primary"><%= asset[:name] %></p>
+                <p class="text-xs text-secondary"><%= t("zakat.asset_types.#{asset[:type]}") %></p>
+                <div class="flex flex-wrap gap-1">
+                  <% asset[:statuses].each do |status| %><%= zakat_status_pill(status) %><% end %>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="text-end">
+                <p class="text-sm font-medium tabular-nums text-primary privacy-sensitive"><%= zakat_money(asset[:value]) %></p>
+                <p class="text-xs text-secondary privacy-sensitive"><%= t("zakat.assets.contribution", amount: zakat_money(asset[:zakat])) %></p>
+              </div>
+              <%= disclosure_chevron %>
+            </div>
+          </div>
+        <% end %>
+        <%= render "asset_detail", asset: asset %>
+      <% end %>
+    <% end %>
+  <% end %>
+</section>

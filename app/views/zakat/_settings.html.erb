@@ -1,0 +1,13 @@
+<%= render DS::Card.new(class: "gap-3") do %>
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="font-semibold text-primary"><%= t("zakat.settings.title") %></h2>
+    <%= render DS::Link.new(text: t("zakat.labels.close"), href: zakat_tab_path, variant: :ghost) %>
+  </div>
+  <%= render "stat_grid", stats: [
+    [t("zakat.settings.method"), t("zakat.methodology.shafii")],
+    [t("zakat.settings.nisab"), t("zakat.methodology.gold")],
+    [t("zakat.settings.calendar"), t("zakat.methodology.hijri")],
+    [t("zakat.settings.currency"), @snapshot.currency]
+  ], layout: "@2xl:grid-cols-4" %>
+  <p class="text-sm text-secondary"><%= t("zakat.settings.preferences_help") %></p>
+<% end %>

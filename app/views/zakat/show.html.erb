@@ -1,0 +1,51 @@
+<% header_title t("zakat.title") %>
+<div class="@container mx-auto w-full max-w-screen-xl min-w-0 space-y-5 pb-8">
+  <header class="flex flex-wrap items-start justify-between gap-4">
+    <div class="space-y-1">
+      <div class="flex flex-wrap items-center gap-2">
+        <h1 class="text-2xl font-semibold text-primary"><%= t("zakat.title") %></h1>
+        <%= render DS::Pill.new(label: t("shared.preview"), tone: :indigo) %>
+      </div>
+      <p class="text-sm text-secondary"><%= t("zakat.subtitle") %></p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <%= render DS::Link.new(text: t("zakat.guide.title"), icon: "circle-help", variant: :secondary, href: zakat_tab_path(panel: "guide", anchor: "zakat-support")) %>
+      <%= render DS::Link.new(text: t("zakat.settings.title"), icon: "settings", variant: :secondary, href: zakat_tab_path(panel: "settings", anchor: "zakat-support")) %>
+    </div>
+  </header>
+
+  <% if @snapshot.status == :error %>
+    <%= render DS::Alert.new(variant: :error, message: t("zakat.error"), live: :polite) %>
+    <%= render DS::Link.new(text: t("zakat.labels.retry"), href: zakat_path, variant: :secondary) %>
+  <% else %>
+    <nav class="min-w-0" aria-label="<%= t("zakat.labels.section_navigation") %>">
+      <%= render DS::SegmentedControl.new(aria_label: t("zakat.labels.section_navigation"), class: "max-w-full flex-wrap") do |nav| %>
+        <% ZakatController::TABS.each do |tab| %>
+          <% nav.with_segment(t("zakat.tabs.#{tab}"), active: tab == @tab, href: zakat_tab_path(tab), class: "whitespace-nowrap min-h-10") %>
+        <% end %>
+      <% end %>
+    </nav>
+
+    <% if %w[guide settings].include?(params[:panel]) %>
+      <section id="zakat-support"><%= render params[:panel] == "guide" ? "guide" : "settings" %></section>
+    <% end %>
+
+    <% if @snapshot.status == :loading %>
+      <%= render DS::Alert.new(variant: :info, message: t("zakat.loading"), live: :polite) %>
+    <% elsif @snapshot.status == :unavailable %>
+      <%= render DS::Alert.new(variant: :info, message: t("zakat.unavailable"), live: :polite) %>
+      <%= render @tab %>
+    <% elsif @snapshot.assets.empty? && @tab == "overview" %>
+      <%= render DS::Card.new(class: "items-start gap-3") do %>
+        <%= icon "wallet", class: "text-secondary" %>
+        <h2 class="font-semibold text-primary"><%= t("zakat.empty.title") %></h2>
+        <p class="text-sm text-secondary"><%= t("zakat.empty.body") %></p>
+        <%= render DS::Link.new(text: t("zakat.empty.account"), href: new_account_path, variant: :primary) %>
+      <% end %>
+    <% else %>
+      <%= render @tab %>
+    <% end %>
+
+    <%= render "payment_dialog" if @show_payment %>
+  <% end %>
+</div>

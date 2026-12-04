@@ -1,0 +1,11 @@
+<%= render DS::Card.new(class: "gap-3") do %>
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="font-semibold text-primary"><%= t("zakat.guide.title") %></h2>
+    <%= render DS::Link.new(text: t("zakat.labels.close"), href: zakat_tab_path, variant: :ghost) %>
+  </div>
+  <% %w[zakat nisab hawl eligibility estimates].each do |topic| %>
+    <%= render DS::Disclosure.new(title: t("zakat.guide.topics.#{topic}.title"), align: :left) do %>
+      <p class="px-3 pb-2 text-sm text-secondary"><%= t("zakat.guide.topics.#{topic}.body") %></p>
+    <% end %>
+  <% end %>
+<% end %>
