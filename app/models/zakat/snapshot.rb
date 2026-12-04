@@ -2,11 +2,11 @@ module Zakat
   class Snapshot
     attr_reader :currency, :assets, :nisab_groups, :lots, :reviews, :obligations,
                 :payments, :nisab_history, :as_of, :status, :warnings, :methodology,
-                :zakat_due
+                :zakat_due, :summary, :assessment_hawl, :assessment_contributions, :upcoming
 
     def initialize(currency:, assets: [], nisab_groups: [], lots: [], reviews: [],
                    obligations: [], payments: nil, nisab_history: [], as_of: nil, status: :unavailable,
-                   warnings: [], methodology: {}, zakat_due: nil, historical_assessments: false)
+                   warnings: [], methodology: {}, zakat_due: nil, historical_assessments: false, summary: {}, assessment_hawl: {}, assessment_contributions: [], upcoming: nil)
       @currency = currency
       @assets = assets
       @nisab_groups = nisab_groups
@@ -18,6 +18,10 @@ module Zakat
       @warnings = warnings
       @methodology = methodology
       @zakat_due = zakat_due
+      @summary = summary
+      @assessment_hawl = assessment_hawl
+      @assessment_contributions = assessment_contributions
+      @upcoming = upcoming
       @historical_assessments = historical_assessments
       @obligations = obligations.select { |obligation| confirmed_obligation?(obligation) }
       @payment_history_available = !payments.nil?
@@ -29,10 +33,7 @@ module Zakat
     end
 
     def self.for_viewer(viewer, assessment_date:)
-      # The integration must use this scope before calculating any aggregate.
-      accounts = viewer.accessible_accounts
-      status = accounts.exists? ? :unavailable : :empty
-      new(currency: viewer.family.primary_currency_code, status: status)
+      Assessment.new(viewer, assessment_date).call.snapshot
     end
 
     def historical_assessments?
@@ -58,19 +59,19 @@ module Zakat
     end
 
     def identified_total
-      sum_known_amounts(obligations.pluck(:amount)) if payment_totals_available?
+      sum_known_amounts(currency_obligations.pluck(:amount)) if payment_totals_available?
     end
 
     def paid_total
-      sum_known_amounts(obligations.map { |obligation| paid_for(obligation) }) if payment_totals_available?
+      sum_known_amounts(currency_obligations.map { |obligation| paid_for(obligation) }) if payment_totals_available?
     end
 
     def outstanding_total
-      sum_known_amounts(obligations.map { |obligation| outstanding(obligation) }) if payment_totals_available?
+      sum_known_amounts(currency_obligations.map { |obligation| outstanding(obligation) }) if payment_totals_available?
     end
 
     def headline_amount
-      if obligations.any?
+      if currency_obligations.any?
         outstanding_total || identified_total
       elsif status.in?([ :complete, :estimated ])
         zakat_due
@@ -100,7 +101,11 @@ module Zakat
       end
 
       def payment_totals_available?
-        obligations.any?
+        currency_obligations.any?
+      end
+
+      def currency_obligations
+        obligations.select { |obligation| obligation[:currency].nil? || obligation[:currency] == currency }
       end
 
       def sum_known_amounts(amounts)

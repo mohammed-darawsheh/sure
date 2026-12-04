@@ -33,8 +33,7 @@ module EntryableResource
   def destroy
     return unless require_account_permission!(@entry.account)
 
-    @entry.destroy_unless_split_part_transferred!
-    @entry.sync_account_later
+    @entry.destroy_and_sync!
 
     redirect_back_or_to account_path(@entry.account), notice: t("account.entries.destroy.success")
   rescue Entry::SplitPartTransferredError

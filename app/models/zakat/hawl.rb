@@ -6,7 +6,8 @@ module Zakat
   class Hawl
     # Dates are Date values. Daily JOD balances already reflect the owner's
     # share. The caller confirms the history and the initial crossing date.
-    def self.call(started_on:, valuation_date:, balances:)
+    def self.call(started_on:, valuation_date:, balances:, wealth_balances: balances,
+                       nisab_lookup: ->(date) { PalestinianNisab.call(valuation_date: date) })
       if started_on.nil? || started_on > valuation_date
         return { status: :incomplete, reason: :unconfirmed_start }
       end
@@ -20,7 +21,7 @@ module Zakat
           return { status: :incomplete, reason: :missing_or_invalid_balance, date: date }
         end
 
-        if balance.zero?
+        if BigDecimal(wealth_balances[date].to_s, exception: false)&.zero?
           current_start = anniversary = nil
           next
         end
@@ -28,7 +29,7 @@ module Zakat
         # During an active hawl, only the anniversary requires a nisab check.
         next if current_start && date != anniversary
 
-        nisab = PalestinianNisab.call(valuation_date: date)
+        nisab = nisab_lookup.call(date)
         if nisab.fetch(:status) == :incomplete
           return { status: :incomplete, reason: :missing_nisab, date: date }
         end

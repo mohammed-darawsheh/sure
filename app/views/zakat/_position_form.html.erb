@@ -1,0 +1,62 @@
+<% position = @position if @position&.account_id == account.id %>
+<% position ||= @positions[account.id] || Zakat::Position.new(category: Zakat::HanafiRules.candidate_category(account), effective_on: Date.current, ownership_fraction: @legacy_settings[account.id]&.ownership_fraction) %>
+<% categories = Zakat::Position::ACCOUNT_TYPES.select { |_, types| types.include?(account.accountable_type) }.keys %>
+<% if categories.any? && Zakat::HanafiRules.candidate_category(account) %>
+  <%= render DS::Disclosure.new(title: t("zakat.configuration.review_account"), align: :left, open: position.errors.any?) do %>
+    <%= styled_form_with scope: :zakat_position, model: position, namespace: "zakat-#{account.id}", url: save_position_zakat_path, method: :patch, class: "space-y-3" do |form| %>
+      <%= form.hidden_field :account_id, value: account.id %>
+      <div class="grid gap-3 @xl:grid-cols-3">
+        <%= form.date_field :effective_on, label: t("zakat.configuration.effective_on"), max: Date.current, required: true %>
+        <%= form.select :category, zakat_options("categories", categories), { label: t("zakat.assets.type") }, required: true %>
+        <%= form.number_field :ownership_fraction, label: t("zakat.configuration.ownership"), min: 0, max: 1, step: "any" %>
+      </div>
+
+      <%= form.fields_for :facts do |fields| %>
+        <% if (categories & %w[property vehicle personal inventory]).any? %>
+          <div class="grid gap-3 @xl:grid-cols-2">
+            <% %i[original_purpose current_purpose].each do |field| %>
+              <%= fields.select field, zakat_options("purposes", Zakat::Position::PURPOSES),
+                    { label: t("zakat.configuration.#{field}"), selected: position.facts[field.to_s], include_blank: t("zakat.labels.select_option") } %>
+            <% end %>
+          </div>
+        <% end %>
+        <% if categories.include?("cash") %>
+          <%= fields.number_field :ineligible_cash, label: t("zakat.configuration.ineligible_cash"), min: 0, step: "any", value: position.facts["ineligible_cash"] %>
+          <% if account.accountable&.subtype == "hsa" %>
+            <%= render "configuration_toggle", fields: fields, key: :unrestricted, position: position %>
+          <% end %>
+        <% end %>
+        <% if categories.include?("metals") %>
+          <%= render DS::Disclosure.new(title: t("zakat.configuration.metal_details"), align: :left, open: position.category == "metals") do %>
+            <div class="grid gap-3 @xl:grid-cols-2">
+              <%= fields.select :metal, zakat_options("metals", %w[gold silver]), { label: t("zakat.configuration.metal"), selected: position.facts["metal"], include_blank: true } %>
+              <%= fields.number_field :weight, label: t("zakat.configuration.weight"), min: 0, step: "any", value: position.facts["weight"] %>
+              <%= fields.select :unit, [%w[g g], %w[kg kg]], { label: t("zakat.configuration.unit"), selected: position.facts["unit"], include_blank: true } %>
+              <%= fields.number_field :purity, label: t("zakat.configuration.purity"), min: 0, max: 1, step: "any", value: position.facts["purity"] %>
+              <%= fields.number_field :karat, label: t("zakat.configuration.karat"), min: 0, max: 24, step: "any", value: position.facts["karat"] %>
+              <%= fields.number_field :confirmed_value, label: t("zakat.configuration.manual_valuation"), min: 0, step: "any", value: position.facts["confirmed_value"] %>
+              <%= fields.select :valuation_currency, zakat_currency_options, { label: t("zakat.settings.currency"), include_blank: true, selected: position.facts["valuation_currency"] } %>
+            </div>
+          <% end %>
+        <% end %>
+        <% if categories.include?("debt") %>
+          <div class="grid gap-3 @xl:grid-cols-2">
+            <%= fields.select :policy, zakat_options("debt_policies", Zakat::Profile::DEBT_POLICIES), { label: t("zakat.configuration.debt_policy"), selected: position.facts["policy"], include_blank: true } %>
+            <%= fields.number_field :debt_principal, label: t("zakat.configuration.debt_principal"), min: 0, step: "any", value: position.facts["debt_principal"] %>
+          </div>
+          <% if (scheduled = zakat_scheduled_principal(account, position)) %>
+            <p class="text-xs text-secondary privacy-sensitive"><%= t("zakat.configuration.scheduled_principal", amount: format_money(scheduled)) %></p>
+          <% end %>
+        <% end %>
+        <% if (categories - %w[cash metals]).any? %>
+          <%= render "configuration_toggle", fields: fields, key: :verified_balance, position: position %>
+        <% end %>
+        <% if (categories - %w[cash debt]).any? %>
+          <%= render "configuration_toggle", fields: fields, key: :same_asset_not_counted, position: position %>
+        <% end %>
+      <% end %>
+      <p class="text-xs text-secondary"><%= t("zakat.configuration.position_help") %></p>
+      <%= render DS::Button.new(text: t("zakat.configuration.save_account"), type: :submit, variant: :primary) %>
+    <% end %>
+  <% end %>
+<% end %>

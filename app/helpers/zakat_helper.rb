@@ -1,4 +1,26 @@
 module ZakatHelper
+  def zakat_currency_options
+    Money::Currency.as_options.map { |currency| [ "#{currency.iso_code} · #{currency.name}", currency.iso_code ] }
+  end
+
+  def zakat_options(section, keys)
+    keys.map { |key| [ t("zakat.configuration.#{section}.#{key}"), key ] }
+  end
+
+  def zakat_scheduled_principal(account, position)
+    return unless account.accountable_type == "Loan" && position.effective_on && position.facts["policy"]
+
+    schedule = Loan::AmortizationSchedule.for(account.accountable)
+    return unless schedule
+
+    date = position.effective_on
+    ends_on = position.facts["policy"] == "currently_due" ? date : Zakat::UmmAlQura.anniversary(date)
+    return unless ends_on
+
+    amounts = schedule.payments.select { |payment| (date..ends_on).cover?(payment.date) }.map(&:principal)
+    amounts.reduce(:+)
+  end
+
   def zakat_tab_path(tab = @tab, valuation_date: @assessment_date, **options)
     zakat_path(tab: (tab unless tab == "overview"), valuation_date: valuation_date, **options)
   end

@@ -10,7 +10,7 @@
       [t("zakat.labels.pending_hawl"), zakat_money(totals[:pending])],
       [t("zakat.statuses.waiting"), zakat_money(totals[:waiting])],
       [t("zakat.statuses.review"), zakat_money(totals[:review])],
-      [t("zakat.hawl.next_maturity"), zakat_date(zakat_upcoming.first&.dig(:maturity))]
+      [t("zakat.hawl.next_maturity"), zakat_date(@snapshot.upcoming&.dig(:date) || zakat_upcoming.first&.dig(:maturity))]
     ], layout: "@3xl:grid-cols-5" %>
     <%= styled_form_with url: zakat_path, method: :get, class: "grid gap-3 @2xl:grid-cols-3 @2xl:items-end" do |form| %>
       <%= form.hidden_field :tab, value: "hawl" %>

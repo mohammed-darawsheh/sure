@@ -88,7 +88,7 @@ class Assistant::Function::DeleteTransaction < Assistant::Function
     #    This is the exact record and the same refusal as the native destroy
     #    action: a split whose part is a transfer leg is not deleted.
     begin
-      entry.destroy_unless_split_part_transferred!
+      sync = entry.destroy_and_reserve_sync!
     rescue Entry::SplitPartTransferredError
       return error("split_part_transferred", "A part of this split is linked as a transfer. Remove that transfer before you delete the transaction.")
     rescue ActiveRecord::RecordNotDestroyed
@@ -99,13 +99,13 @@ class Assistant::Function::DeleteTransaction < Assistant::Function
       return error("delete_aborted", "Deletion was aborted by a record constraint; the transaction was not deleted.")
     end
 
-    # 2) Recalculate the account balance/sync window. This is best-effort: the
-    #    transaction is ALREADY deleted at this point, so a failure here must
-    #    NOT be reported as a failed deletion. sync_account_later is
-    #    destroyed?-safe (reads the still-loaded in-memory account).
+    # The deletion and pending full rebuild have committed. A dispatch failure
+    # leaves the rebuild visible to readers and preserves the deletion warning.
     sync_warning = nil
     begin
-      entry.sync_account_later
+      if sync && !SyncJob.perform_later(sync)
+        raise ActiveJob::EnqueueError, "Sync job was not enqueued"
+      end
     rescue StandardError => e
       sync_warning = "Transaction deleted, but the post-delete account sync could not be enqueued (#{e.class}). The balance will recalculate on the next sync."
     end

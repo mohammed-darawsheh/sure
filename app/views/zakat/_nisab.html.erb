@@ -23,7 +23,7 @@
       <% if group.values_at(:gold_weight, :gold_price, :priced_at, :source).any?(&:present?) %>
         <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-xs text-secondary">
           <% if group[:gold_price] %>
-            <div><dt><%= t("zakat.nisab.price") %></dt><dd><%= zakat_money(group[:gold_price], currency: group[:gold_currency].presence || @snapshot.currency) %></dd></div>
+            <div><dt><%= t(group[:metal] == "silver" ? "zakat.nisab.silver_price" : "zakat.nisab.price") %></dt><dd><%= zakat_money(group[:gold_price], currency: group[:gold_currency].presence || @snapshot.currency) %></dd></div>
           <% end %>
           <% if group[:gold_weight] %>
             <div><dt><%= t("zakat.nisab.weight") %></dt><dd><%= t("zakat.assets.grams", weight: group[:gold_weight]) %></dd></div>
@@ -41,7 +41,7 @@
           <% @snapshot.assets.select { |asset| asset[:group_id] == group[:id] }.each do |asset| %>
             <li class="flex flex-wrap justify-between gap-2 py-2 text-sm">
               <%= render DS::Link.new(text: zakat_asset_name(asset[:id]), href: zakat_asset_path(asset[:id])) %>
-              <span class="tabular-nums text-primary privacy-sensitive"><%= zakat_money(group[:status] == "unknown" ? nil : asset[:eligible]) %></span>
+              <span class="tabular-nums text-primary privacy-sensitive"><%= zakat_money(asset[:deduction] ? -asset[:deduction] : asset[:eligible]) %></span>
             </li>
           <% end %>
         </ul>

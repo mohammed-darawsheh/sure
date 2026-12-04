@@ -7,6 +7,9 @@
     [t("zakat.statuses.review"), zakat_money(asset[:review])],
     [t("zakat.labels.combined_nisab"), @snapshot.nisab_groups.find { |group| group[:id] == asset[:group_id] }&.fetch(:name) || t("zakat.labels.not_applicable")]
   ], layout: "@2xl:grid-cols-3" %>
+  <% if asset[:deduction] %>
+    <p class="text-sm text-secondary privacy-sensitive"><%= t("zakat.overview.deducted", amount: zakat_money(asset[:deduction])) %></p>
+  <% end %>
   <% if asset[:explanation].present? %><p class="text-sm text-secondary"><%= asset[:explanation] %></p><% end %>
   <% if asset[:type] == "precious_metals" || asset[:purpose].present? %>
     <% stats = [[t("zakat.assets.purpose"), asset[:purpose].presence || t("zakat.labels.unknown")]] %>
@@ -25,6 +28,9 @@
       <h3 class="text-sm font-medium text-primary"><%= t("zakat.hawl.lots") %></h3>
       <% lots.each do |lot| %><%= render "lot", lot: lot, variant: :default %><% end %>
     </div>
+  <% end %>
+  <% if @configurable_accounts && (account = @configurable_accounts[asset[:id]]) && !Current.user.guest? %>
+    <%= render "position_form", account: account %>
   <% end %>
   <% if @snapshot.pending_reviews.any? { |review| review[:asset_id] == asset[:id] } %>
     <%= render DS::Link.new(text: t("zakat.overview.review_items"), href: zakat_tab_path("review"), variant: :secondary) %>

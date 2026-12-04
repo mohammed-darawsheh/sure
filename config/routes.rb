@@ -498,8 +498,13 @@ Rails.application.routes.draw do
     get :picker, on: :collection
   end
 
-  resource :zakat, only: :show, controller: "zakat" do
+  resource :zakat, only: %i[show update], controller: "zakat" do
     get :payment
+    patch :save_profile
+    patch :save_position
+    patch :save_quote
+    post :save_assessment
+    post :record_payment
   end
 
   # Hub page fronting budgets + goals under a single "Plan" nav entry.

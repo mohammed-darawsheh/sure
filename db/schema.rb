@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3172,6 +3172,86 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
     t.index ["status"], name: "index_wise_items_on_status"
   end
 
+  create_table "zakat_account_settings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.uuid "account_id", null: false
+    t.boolean "included", default: false, null: false
+    t.string "category"
+    t.decimal "ownership_fraction"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_zakat_account_settings_on_account_id"
+    t.index ["user_id", "account_id"], name: "index_zakat_account_settings_on_user_id_and_account_id", unique: true
+    t.check_constraint "category IS NULL OR category::text ~ '[^[:space:]]'::text", name: "zakat_category_not_blank"
+    t.check_constraint "ownership_fraction IS NULL OR ownership_fraction >= 0::numeric AND ownership_fraction <= 1::numeric", name: "zakat_ownership_fraction_in_range"
+  end
+
+  create_table "zakat_assessments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.date "period_started_on", null: false
+    t.date "due_on", null: false
+    t.string "rule_set_id", null: false
+    t.string "currency", null: false
+    t.decimal "amount", null: false
+    t.jsonb "breakdown", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "due_on"], name: "index_zakat_assessments_on_user_id_and_due_on", unique: true
+    t.check_constraint "amount > 0::numeric", name: "zakat_assessment_amount_positive"
+  end
+
+  create_table "zakat_metal_quotes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "metal", null: false
+    t.string "currency", null: false
+    t.date "priced_on", null: false
+    t.decimal "price_per_gram", null: false
+    t.string "source", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "metal", "priced_on"], name: "index_zakat_metal_quotes_on_user_id_and_metal_and_priced_on", unique: true
+    t.check_constraint "price_per_gram > 0::numeric", name: "zakat_metal_quote_positive"
+  end
+
+  create_table "zakat_payments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "zakat_assessment_id", null: false
+    t.uuid "request_id", null: false
+    t.date "paid_on", null: false
+    t.decimal "amount", null: false
+    t.string "note", limit: 140
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["zakat_assessment_id", "request_id"], name: "index_zakat_payments_on_zakat_assessment_id_and_request_id", unique: true
+    t.check_constraint "amount > 0::numeric", name: "zakat_payment_amount_positive"
+  end
+
+  create_table "zakat_positions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.uuid "account_id", null: false
+    t.date "effective_on", null: false
+    t.string "category", null: false
+    t.decimal "ownership_fraction"
+    t.jsonb "facts", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_zakat_positions_on_account_id"
+    t.index ["user_id", "account_id", "effective_on"], name: "index_zakat_positions_by_user_account_date", unique: true
+    t.check_constraint "ownership_fraction IS NULL OR ownership_fraction >= 0::numeric AND ownership_fraction <= 1::numeric", name: "zakat_position_ownership_in_range"
+  end
+
+  create_table "zakat_profiles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "currency", null: false
+    t.string "nisab_standard", null: false
+    t.string "debt_policy"
+    t.string "metal_policy"
+    t.date "history_from", null: false
+    t.boolean "confirmed_start", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_zakat_profiles_on_user_id", unique: true
+  end
+
   add_foreign_key "account_providers", "accounts", on_delete: :cascade
   add_foreign_key "account_shares", "accounts"
   add_foreign_key "account_shares", "users"
@@ -3385,4 +3465,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
   add_foreign_key "weekly_cleanup_runs", "users", on_delete: :cascade
   add_foreign_key "wise_accounts", "wise_items", on_delete: :cascade
   add_foreign_key "wise_items", "families"
+  add_foreign_key "zakat_account_settings", "accounts", on_delete: :cascade
+  add_foreign_key "zakat_account_settings", "users", on_delete: :cascade
+  add_foreign_key "zakat_assessments", "users", on_delete: :cascade
+  add_foreign_key "zakat_metal_quotes", "users", on_delete: :cascade
+  add_foreign_key "zakat_payments", "zakat_assessments", on_delete: :cascade
+  add_foreign_key "zakat_positions", "accounts", on_delete: :cascade
+  add_foreign_key "zakat_positions", "users", on_delete: :cascade
+  add_foreign_key "zakat_profiles", "users", on_delete: :cascade
 end

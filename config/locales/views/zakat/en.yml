@@ -24,7 +24,114 @@ en:
         unsupported_balance_sign: A balance could not be evaluated.
         unknown_ownership: Ownership information is missing.
         unsupported_category: An asset category is not supported.
+        zakat_schema_required: The Zakat data tables have not been set up on this instance.
+        missing_zakat_profile: Set the assessment dates and policies in Zakat settings.
+        missing_configuration: An account needs a dated Zakat review.
+        restricted_cash: Ownership or access to restricted cash needs confirmation.
+        confirm_remaining_interest: Confirm any impermissible interest still included in this date’s balance.
+        unknown_purpose: An asset's use or acquisition purpose needs confirmation.
+        agricultural_review: Agricultural activity needs a separate assessment.
+        missing_nisab: No usable Nisab is available for this date.
+        unconfirmed_start: The beginning of the Hawl is unconfirmed.
+        unresolved_anniversary: The available lunar calendar cannot resolve the anniversary.
+        missing_or_invalid_balance: A daily balance required for the Hawl is missing or invalid.
+        unverified_sync: A reliable completed balance synchronization is needed.
+        pending_sync: Balance synchronization is in progress.
+        unverified_source: Verify the historical balance and its underlying transactions.
+        transfer_timing: An internal transfer was booked on different dates. Verify the balances in transit.
+        possible_duplicate_asset: Confirm that the asset is represented only once.
+        metal_policy_required: Select an approved metal valuation policy.
+        missing_metal_type: Confirm whether this asset is gold or silver.
+        missing_metal_price: A verified metal quote is missing for the assessment date.
+        missing_metal_valuation: A reliable valuation of the fine metal is required.
+        debt_policy_required: Confirm the eligible debt policy.
+        missing_debt_amount: Confirm the eligible unpaid principal for this date.
+        unverified_debt_amount: Verify the reported deduction against the outstanding debt.
     error: Zakat information could not be loaded.
+    methodology:
+      combined_wealth: Combined monetary wealth
+    configuration:
+      saved: Zakat information saved.
+      payment_saved: Payment recorded.
+      assessment_saved: Assessment saved.
+      assessment_unavailable: Only a completed assessment can be saved.
+      nisab_standard: Nisab standard
+      history_from: Verified history starts on
+      opening_evidence: Starting evidence
+      zero_opening: Eligible wealth was zero on the start date
+      confirmed_crossing: I have confirmed the initial Nisab crossing on this date
+      debt_policy: Debt policy
+      metal_policy: Metal valuation policy
+      review_required: Needs review
+      profile_help: Select the policies confirmed for your assessment. Add exact-day price evidence for the gold or silver standard.
+      save_settings: Save assessment settings
+      record_quote: Add a dated precious-metal quote
+      metal: Metal
+      price_per_gram: Price per gram of pure metal
+      quote_help: Enter a verified price for this date. Prices from other dates are never carried forward.
+      save_quote: Save quote
+      review_account: Review Zakat treatment
+      effective_on: Information applies from
+      ownership: Beneficial ownership fraction (0–1)
+      original_purpose: Original acquisition purpose
+      current_purpose: Current purpose
+      ineligible_cash: Identified impermissible interest on this date
+      unrestricted: I confirmed these funds are accessible to me
+      metal_details: Gold and silver evidence
+      weight: Metal weight excluding stones
+      unit: Weight unit
+      purity: Fine-metal fraction (0–1)
+      karat: Gold karat (optional)
+      manual_valuation: Confirmed metal-only value on this date
+      debt_principal: Confirmed eligible unpaid principal on this date
+      scheduled_principal: "Schedule estimate: %{amount} in principal. Confirm the amount actually unpaid."
+      verified_balance: I verified that Sure's historical balances represent this asset or debt
+      no_double_count: This asset is represented only once in the assessment
+      position_help: Changes are effective from the selected date. Manual valuations and debt amounts apply to that date only.
+      save_account: Save account review
+      save_assessment: Save assessment
+      standards:
+        palestinian: Palestinian published Nisab (JOD)
+        gold: Gold
+        silver: Silver
+      debt_policies:
+        currently_due: Eligible principal currently due
+        next_lunar_year: Eligible principal due within the next lunar year
+      metal_policies:
+        confirmed_value: Verified metal-only manual valuations
+        pure_content: Fine-metal content with dated quotes
+      categories:
+        cash: Cash
+        metals: Gold or silver
+        property: Property or land
+        vehicle: Vehicle
+        personal: Personal possession
+        debt: Debt
+        inventory: Business inventory
+        unsupported: Outside the supported categories
+      metals:
+        gold: Gold
+        silver: Silver
+      purposes:
+        personal: Personal use
+        rental: Rental income
+        operations: Business operations
+        resale: Acquired for resale
+        agricultural: Agricultural use
+        mixed: Mixed or unclear
+    rules:
+      unsupported_category: This asset is outside the automatic monetary assessment.
+      missing_configuration: Confirm the category and beneficial ownership.
+      unknown_ownership: Beneficial ownership has not been confirmed.
+      not_owned: You reported no beneficial ownership.
+      restricted_cash: Confirm whether you own and can access these restricted funds.
+      owned_cash_balance: The verified balance is considered for the owner's share.
+      precious_metal: Gold and silver require metal-only valuations, including when used personally.
+      eligible_debt: Only eligible unpaid principal under the selected policy is considered.
+      unknown_purpose: Confirm original and current purposes.
+      agricultural_review: Agricultural Zakat requires separate assessment.
+      trade_inventory: Property acquired and held for resale is valued as trade inventory.
+      operating_or_personal_use: This asset is held for use, rental, or operations.
     tabs:
       overview: Overview
       assets: Assets & Accounts
@@ -58,6 +165,13 @@ en:
       actions_unavailable: Saving will be available when Zakat is connected.
     statuses:
       unknown: Unknown
+      zakatable: Zakatable
+      exempt: Exempt
+      conditional: Needs confirmation
+      deductible: Deductible liability
+      needs_review: Needs review
+      unsupported: Unsupported
+      special_calculation: Special calculation
       met: Threshold reached
       below_nisab: Below threshold
       not_met: Below threshold
@@ -97,6 +211,15 @@ en:
       no_breakdown: No breakdown is available yet.
       included_amount: "%{amount} included"
       eligibility: Wealth eligibility
+      confirmed_wealth: Confirmed wealth inputs
+      new_assessment: "New assessment to save: %{amount}"
+      unsupported_count:
+        one: One account is outside the automatic assessment.
+        other: "%{count} accounts are outside the automatic assessment."
+      gross: Eligible assets
+      deductions: Eligible deductions
+      net: Net Zakatable wealth
+      deducted: "Eligible principal deduction: %{amount}"
       upcoming: Upcoming Zakat
       no_upcoming: No upcoming estimates are available.
       review_items: Review items
@@ -105,9 +228,10 @@ en:
       explanation: Eligible cash and bank accounts in the same ownership group are considered together. Individual balances contribute to the group total.
       unavailable: Combined balances and thresholds will appear here when available.
       combined_balance: Combined eligible balance
-      threshold: Gold Nisab value
+      threshold: Nisab threshold
       price: Gold price per gram
-      weight: Gold weight used
+      silver_price: Silver price per gram
+      weight: Nisab reference weight
       price_date: Pricing date
       source: Price source
       remaining: "%{amount} remaining to reach Nisab"

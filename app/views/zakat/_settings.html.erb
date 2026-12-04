@@ -9,5 +9,7 @@
     [t("zakat.settings.calendar"), @snapshot.methodology[:calendar].presence || t("zakat.labels.unknown")],
     [t("zakat.settings.currency"), @snapshot.currency]
   ], layout: "@2xl:grid-cols-4" %>
-  <p class="text-sm text-secondary"><%= t("zakat.settings.preferences_help") %></p>
+  <% if @profile && !Current.user.guest? %>
+    <%= render "profile_forms" %>
+  <% end %>
 <% end %>

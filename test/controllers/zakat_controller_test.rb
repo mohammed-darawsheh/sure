@@ -15,7 +15,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select "h1", text: "Zakat Lens"
       assert_select "nav[aria-label='Zakat sections'] a[aria-current='true']", count: 1
-      assert_select "main", text: /Zakat data will appear here/
+      assert_select "main", text: /Set the assessment dates and policies/
       assert_select "main", text: /\$0\.00/, count: 0
     end
   end

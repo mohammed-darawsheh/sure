@@ -6,13 +6,14 @@
         <div class="min-w-0">
           <p class="break-words text-sm font-medium text-primary"><%= asset[:name] %></p>
           <p class="text-xs text-secondary privacy-sensitive">
-            <%= t("zakat.overview.included_amount", amount: zakat_money(contribution[:included])) %>
+            <%= t(contribution[:classification] == "deductible" ? "zakat.overview.deducted" : "zakat.overview.included_amount",
+                  amount: zakat_money(contribution[:included], currency: contribution[:currency] || @snapshot.currency)) %>
             &middot; <%= t("zakat.asset_types.#{asset[:type]}") %>
           </p>
         </div>
       </div>
       <span class="flex items-center gap-2 text-sm font-medium tabular-nums text-primary">
-        <span class="privacy-sensitive"><%= zakat_money(contribution[:zakat]) %></span>
+        <% if contribution[:zakat] %><span class="privacy-sensitive"><%= zakat_money(contribution[:zakat]) %></span><% end %>
         <%= icon "chevron-right", size: "sm", class: "rtl:rotate-180 text-secondary" %>
       </span>
     <% end %>

@@ -1,24 +1,33 @@
+<% open_obligations = @snapshot.obligations.select { |obligation| @snapshot.outstanding(obligation)&.positive? } %>
+<% available_obligations = open_obligations.select { |obligation| @payment_assessments&.key?(obligation[:id]) } %>
+<% active = available_obligations.any? && !Current.user.guest? && !@invalid_assessment_date %>
 <%= render DS::Dialog.new(disable_frame: !turbo_frame_request?) do |dialog| %>
   <% dialog.with_header(title: t("zakat.payments.record"), subtitle: t("zakat.payments.record_help")) %>
   <% dialog.with_body do %>
     <% if @invalid_assessment_date %>
       <%= render DS::Alert.new(variant: :error, message: t("zakat.assessment.invalid_date"), live: :assertive) %>
+    <% elsif @payment&.errors&.any? %>
+      <%= render DS::Alert.new(variant: :error, message: @payment.errors.full_messages.to_sentence, live: :assertive) %>
     <% end %>
-    <%= styled_form_with url: zakat_tab_path("payments"), method: :get, class: "space-y-3", data: { turbo: false } do |form| %>
-      <%= form.select :obligation, @snapshot.obligations.select { |obligation| @snapshot.outstanding(obligation)&.positive? }.map { |obligation| [t("zakat.payments.obligation_option", date: zakat_date(obligation[:date]), amount: zakat_money(@snapshot.outstanding(obligation))), obligation[:id]] }, { label: t("zakat.payments.obligation"), selected: @obligation_id, include_blank: t("zakat.labels.select_option") }, disabled: true %>
+    <%= styled_form_with scope: :zakat_payment, model: @payment || false,
+                         url: record_payment_zakat_path, method: :post, class: "space-y-3", data: { turbo_frame: "_top" } do |form| %>
+      <%= form.hidden_field :request_id, value: @payment&.request_id || SecureRandom.uuid %>
+      <%= form.select :obligation_id, available_obligations.map { |obligation| [t("zakat.payments.obligation_option", date: zakat_date(obligation[:date]), amount: zakat_money(@snapshot.outstanding(obligation), currency: obligation[:currency] || @snapshot.currency)), obligation[:id]] }, { label: t("zakat.payments.obligation"), selected: @obligation_id, include_blank: t("zakat.labels.select_option") }, required: true, disabled: !active %>
       <div class="grid gap-3 sm:grid-cols-2">
-        <%= form.number_field :amount, label: t("zakat.payments.amount"), min: 0.01, step: 0.01, disabled: true %>
-        <%= form.date_field :paid_on, label: t("zakat.labels.date"), max: Date.current, disabled: true %>
+        <%= form.number_field :amount, label: t("zakat.payments.amount"), min: 0, step: "any", required: true, disabled: !active %>
+        <%= form.date_field :paid_on, value: @payment&.paid_on || Date.current, label: t("zakat.labels.date"), max: Date.current, required: true, disabled: !active %>
       </div>
-      <%= form.text_field :note, label: t("zakat.payments.note"), maxlength: 140, disabled: true %>
-      <p class="text-sm text-secondary"><%= t("zakat.labels.actions_unavailable") %></p>
+      <%= form.text_field :note, label: t("zakat.payments.note"), maxlength: 140, disabled: !active %>
+      <% unless active %>
+        <p class="text-sm text-secondary"><%= t("zakat.labels.actions_unavailable") %></p>
+      <% end %>
       <div class="flex flex-wrap justify-end gap-2">
         <% if turbo_frame_request? %>
           <%= render DS::Button.new(text: t("zakat.labels.close"), variant: :secondary, type: :button, data: { action: "DS--dialog#close" }) %>
         <% else %>
           <%= render DS::Link.new(text: t("zakat.labels.close"), variant: :secondary, href: zakat_tab_path("payments")) %>
         <% end %>
-        <%= render DS::Button.new(text: t("zakat.payments.record"), variant: :primary, type: :button, disabled: true) %>
+        <%= render DS::Button.new(text: t("zakat.payments.record"), variant: :primary, type: :submit, disabled: !active) %>
       </div>
     <% end %>
   <% end %>

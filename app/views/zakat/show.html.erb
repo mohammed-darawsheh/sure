@@ -16,6 +16,9 @@
 
   <%= render "assessment" %>
   <%= render "warnings" %>
+  <% if @configuration_errors.present? %>
+    <%= render DS::Alert.new(variant: :error, live: :assertive, message: @configuration_errors.to_sentence) %>
+  <% end %>
 
   <% if @snapshot.status == :error %>
     <%= render DS::Alert.new(variant: :error, message: t("zakat.error"), live: :polite) %>
@@ -29,7 +32,7 @@
       <% end %>
     </nav>
 
-    <% if %w[guide settings].include?(params[:panel]) %>
+    <% if %w[guide settings].include?(params[:panel]) || (@show_configuration && @tab == "overview") %>
       <section id="zakat-support"><%= render params[:panel] == "guide" ? "guide" : "settings" %></section>
     <% end %>
 

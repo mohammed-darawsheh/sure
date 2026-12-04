@@ -1,0 +1,26 @@
+<%= styled_form_with scope: :zakat_profile, model: @profile, url: save_profile_zakat_path, method: :patch, class: "space-y-3" do |form| %>
+  <div class="grid gap-3 @xl:grid-cols-2">
+    <%= form.select :currency, zakat_currency_options, { label: t("zakat.settings.currency"), selected: @profile.currency } %>
+    <%= form.select :nisab_standard, zakat_options("standards", Zakat::Profile::NISAB_STANDARDS), { label: t("zakat.configuration.nisab_standard"), include_blank: t("zakat.labels.select_option") }, required: true %>
+    <%= form.date_field :history_from, label: t("zakat.configuration.history_from"), max: Date.current, required: true %>
+    <%= form.select :confirmed_start, [[t("zakat.configuration.zero_opening"), false], [t("zakat.configuration.confirmed_crossing"), true]], { label: t("zakat.configuration.opening_evidence") } %>
+    <%= form.select :debt_policy, zakat_options("debt_policies", Zakat::Profile::DEBT_POLICIES), { label: t("zakat.configuration.debt_policy"), include_blank: t("zakat.configuration.review_required") } %>
+    <%= form.select :metal_policy, zakat_options("metal_policies", Zakat::Profile::METAL_POLICIES), { label: t("zakat.configuration.metal_policy"), include_blank: t("zakat.configuration.review_required") } %>
+  </div>
+  <p class="text-xs text-secondary"><%= t("zakat.configuration.profile_help") %></p>
+  <%= render DS::Button.new(text: t("zakat.configuration.save_settings"), type: :submit, variant: :primary) %>
+<% end %>
+
+<%= render DS::Disclosure.new(title: t("zakat.configuration.record_quote"), align: :left, open: @metal_quote.errors.any?) do %>
+  <%= styled_form_with scope: :zakat_metal_quote, model: @metal_quote, url: save_quote_zakat_path, method: :patch, class: "space-y-3" do |form| %>
+    <div class="grid gap-3 @xl:grid-cols-2">
+      <%= form.select :metal, zakat_options("metals", %w[gold silver]), { label: t("zakat.configuration.metal"), include_blank: t("zakat.labels.select_option") }, required: true %>
+      <%= form.date_field :priced_on, label: t("zakat.nisab.price_date"), max: Date.current, required: true %>
+      <%= form.select :currency, zakat_currency_options, { label: t("zakat.settings.currency"), selected: @metal_quote.currency } %>
+      <%= form.number_field :price_per_gram, label: t("zakat.configuration.price_per_gram"), step: "any", min: 0, required: true %>
+      <%= form.text_field :source, label: t("zakat.nisab.source"), maxlength: 160, required: true %>
+    </div>
+    <p class="text-xs text-secondary"><%= t("zakat.configuration.quote_help") %></p>
+    <%= render DS::Button.new(text: t("zakat.configuration.save_quote"), type: :submit, variant: :primary) %>
+  <% end %>
+<% end %>

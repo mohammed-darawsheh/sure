@@ -26,16 +26,16 @@
         <% details.with_summary_content do %>
           <p class="text-sm font-medium text-primary"><%= zakat_date(obligation[:date]) %></p>
           <div class="flex flex-wrap items-center justify-end gap-2">
-            <span class="text-sm text-primary privacy-sensitive"><%= zakat_money(@snapshot.outstanding(obligation)) %></span>
+            <span class="text-sm text-primary privacy-sensitive"><%= zakat_money(@snapshot.outstanding(obligation), currency: obligation[:currency] || @snapshot.currency) %></span>
             <%= zakat_status_pill(zakat_obligation_status(obligation)) %>
             <%= disclosure_chevron %>
           </div>
         <% end %>
         <div class="space-y-3 px-3 pb-2">
           <%= render "stat_grid", stats: [
-            [t("zakat.labels.identified"), zakat_money(obligation[:amount])],
-            [t("zakat.labels.paid"), zakat_money(@snapshot.paid_for(obligation))],
-            [t("zakat.labels.outstanding"), zakat_money(@snapshot.outstanding(obligation))]
+            [t("zakat.labels.identified"), zakat_money(obligation[:amount], currency: obligation[:currency] || @snapshot.currency)],
+            [t("zakat.labels.paid"), zakat_money(@snapshot.paid_for(obligation), currency: obligation[:currency] || @snapshot.currency)],
+            [t("zakat.labels.outstanding"), zakat_money(@snapshot.outstanding(obligation), currency: obligation[:currency] || @snapshot.currency)]
           ], layout: "@xl:grid-cols-3" %>
           <% contributions = zakat_contributions(obligation) %>
           <% if contributions.any? %>
@@ -58,7 +58,7 @@
         row_opts: ->(payment) { { id: zakat_record_id(:payment, payment) } }
       ) do |table| %>
         <% table.with_column(t("zakat.labels.date")) { |payment| zakat_date(payment[:date]) } %>
-        <% table.with_column(t("zakat.payments.amount"), numeric: true, class: "privacy-sensitive") { |payment| zakat_money(payment[:amount]) } %>
+        <% table.with_column(t("zakat.payments.amount"), numeric: true, class: "privacy-sensitive") { |payment| zakat_money(payment[:amount], currency: payment[:currency] || @snapshot.currency) } %>
         <% table.with_column(t("zakat.labels.status")) { |payment| zakat_status_pill(payment[:status] || "confirmed") } %>
         <% table.with_column(t("zakat.payments.note")) { |payment| payment[:note].presence || t("zakat.labels.not_applicable") } %>
       <% end %>
