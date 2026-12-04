@@ -757,6 +757,25 @@ class Entry < ApplicationRecord
     end
   end
 
+  def destroy_and_sync!
+    sync = destroy_and_reserve_sync!
+    SyncJob.perform_later(sync) if sync
+  end
+
+  # The assistant reports dispatch failures separately from a committed deletion.
+  # Return the new job's Sync, or nil if a queued full rebuild already covers it.
+  def destroy_and_reserve_sync!
+    Entry.transaction do
+      owner_account = account
+      destroy_unless_split_part_transferred!
+      latest = owner_account.syncs.ordered.limit(1).select(:id)
+      queued = owner_account.syncs.visible.where(id: latest, status: "pending", window_start_date: nil, window_end_date: nil)
+      # Hold the pending row until commit so start! cannot race past the deletion.
+      # A busy worker may already have read the entry. Give it a separate successor.
+      owner_account.syncs.create! unless queued.lock("FOR UPDATE SKIP LOCKED").first
+    end
+  end
+
   def split_child?
     parent_entry_id.present?
   end
