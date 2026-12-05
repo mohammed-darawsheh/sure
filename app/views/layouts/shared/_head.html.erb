@@ -62,6 +62,8 @@
   <%= javascript_importmap_tags %>
   <%= render "layouts/dark_mode_check" %>
   <%= render "layouts/privacy_mode_check" %>
+  <%# A fresh document restores the sign-in response's referrer policy after Turbo navigation. %>
+  <%= turbo_page_requires_reload_tag if controller_path == "sessions" && action_name.in?(%w[new create]) %>
   <%= turbo_refreshes_with method: :morph, scroll: :preserve %>
 
   <meta name="mobile-web-app-capable" content="yes">

@@ -72,7 +72,8 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     get zakat_path(tab: "review")
     assert_response :success
     assert_select "main", text: /Missing gold weight or purity/
-    assert_select "button[disabled]", text: "Save response"
+    assert_select "a[href*='asset=']"
+    assert_select "button", text: "Save response", count: 0
 
     get zakat_path(tab: "payments")
     assert_response :success
@@ -95,7 +96,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid='zakat-outstanding']", text: "$0.00"
 
     get zakat_path
-    assert_select "[data-testid='zakat-outstanding']", text: "Unavailable"
+    assert_select "[data-testid='zakat-outstanding']", text: "—"
 
     get zakat_path
     assert_select "h2", text: "Estimated Zakat"
@@ -142,11 +143,11 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     get zakat_path
     assert_select "h2", text: "Identified Zakat"
     assert_select "[data-testid='zakat-outstanding']", text: "$250.00"
-    assert_select "dl", text: /Amount paid\s*Unavailable/
+    assert_select "dl", text: /Amount paid\s*—/
 
     get zakat_path(tab: "payments")
     assert_select "main", text: /Payment history is unavailable/
-    assert_select "dl", text: /Outstanding Zakat\s*Unavailable/
+    assert_select "dl", text: /Outstanding Zakat\s*—/
   end
 
   test "shows warnings and all available gold reference and methodology fields" do
@@ -207,7 +208,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     get zakat_path(valuation_date: requested_date)
 
     assert_response :success
-    assert_select "[data-testid='zakat-outstanding']", text: "Unavailable"
+    assert_select "[data-testid='zakat-outstanding']", text: "—"
     assert_select "main", text: /Historical assessments are currently unavailable/
     assert_select "a[href=?]", zakat_path, text: "Latest assessment"
   end
@@ -223,7 +224,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
 
     get zakat_path
     assert_select "[role='status']", text: /waiting for account synchronization/
-    assert_select "[data-testid='zakat-outstanding']", text: "Unavailable"
+    assert_select "[data-testid='zakat-outstanding']", text: "—"
   end
 
   private

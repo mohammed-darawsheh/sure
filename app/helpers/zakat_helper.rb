@@ -1,6 +1,9 @@
 module ZakatHelper
   def zakat_currency_options
-    Money::Currency.as_options.map { |currency| [ "#{currency.iso_code} · #{currency.name}", currency.iso_code ] }
+    preferred = [ Current.family.primary_currency_code, "JOD", "ILS", "USD", "EUR" ].uniq
+    options = Money::Currency.as_options.map { |currency| [ "#{currency.iso_code} · #{currency.name}", currency.iso_code ] }
+    common, other = options.partition { |_, code| preferred.include?(code) }
+    common.sort_by { |_, code| preferred.index(code) } + other
   end
 
   def zakat_options(section, keys)
@@ -30,7 +33,12 @@ module ZakatHelper
   end
 
   def zakat_money(value, currency: @snapshot.currency)
-    value.nil? ? t("zakat.labels.unknown") : format_money(Money.new(value, currency))
+    return t("zakat.labels.missing_amount") if value.nil?
+
+    money = Money.new(value, currency)
+    return format_money(money, unit: "JOD", format: "%n %u") if money.currency.iso_code == "JOD"
+
+    format_money(money)
   end
 
   def zakat_date(value, format: :long)
@@ -49,8 +57,8 @@ module ZakatHelper
     end
   end
 
-  def zakat_asset_path(id)
-    zakat_tab_path("assets", asset: id, anchor: "asset-#{id}")
+  def zakat_asset_path(id, **options)
+    zakat_tab_path("assets", asset: id, anchor: "asset-#{id}", **options)
   end
 
   def zakat_record_id(type, record)

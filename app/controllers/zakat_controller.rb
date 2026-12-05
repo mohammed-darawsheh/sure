@@ -46,6 +46,7 @@ class ZakatController < ApplicationController
 
   def save_profile
     attributes = params.expect(zakat_profile: %i[currency nisab_standard history_from confirmed_start debt_policy metal_policy])
+    attributes[:currency] = "JOD" if attributes[:nisab_standard] == "palestinian"
     saved = Current.user.with_lock do
       @profile = Zakat::Profile.find_or_initialize_by(user: Current.user)
       @profile.update(attributes.merge(debt_policy: attributes[:debt_policy].presence, metal_policy: attributes[:metal_policy].presence))
@@ -211,9 +212,9 @@ class ZakatController < ApplicationController
     end
 
     def render_configuration_errors(record, tab: "overview", asset: nil)
-      @snapshot = Zakat::Snapshot.new(currency: Current.family.primary_currency_code)
-      @group_by = "maturity"
       @tab = tab
+      @snapshot = asset ? snapshot_for_assessment : Zakat::Snapshot.new(currency: Current.family.primary_currency_code)
+      @group_by = "maturity"
       @asset = asset
       @configuration_errors = record.errors.full_messages
       @show_configuration = true

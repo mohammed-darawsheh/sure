@@ -388,7 +388,8 @@ module Zakat
 
       def review_items(assets)
         assets.filter_map do |asset|
-          next if (asset[:statuses] & %w[needs_review conditional unsupported special_calculation]).empty?
+          needs_special_input = asset[:statuses].include?("special_calculation") && asset[:included].nil?
+          next if !needs_special_input && (asset[:statuses] & %w[needs_review conditional unsupported]).empty?
 
           { id: asset[:id], asset_id: asset[:id], title: asset[:name], explanation: asset[:explanation],
             amount: asset[:value], status: asset[:statuses].first }

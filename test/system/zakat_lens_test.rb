@@ -7,6 +7,21 @@ class ZakatLensTest < ApplicationSystemTestCase
     sign_in user
   end
 
+  test "signs back in after logging out from the Zakat page" do
+    visit zakat_path
+    find("[data-testid='user-menu'] button[aria-label='Open account menu']", match: :first).click
+    click_button "Log out"
+    assert_selector "head meta[name='turbo-visit-control'][content='reload']", visible: :all
+
+    within "form[action='#{sessions_path}']" do
+      find("input[type='email']").set(users(:family_admin).email)
+      find("input[type='password']").set(user_password_test)
+      find("[type='submit']").click
+    end
+
+    assert_selector "h1", text: users(:family_admin).first_name
+  end
+
   test "keeps the selected assessment across tabs and the payment dialog" do
     assessment_date = Date.current - 7
     snapshot = Zakat::Snapshot.new(
@@ -51,7 +66,7 @@ class ZakatLensTest < ApplicationSystemTestCase
 
     visit zakat_path
     assert_text "Zakat is waiting for account synchronization."
-    assert_selector "[data-testid='zakat-outstanding']", text: "Unavailable"
+    assert_selector "[data-testid='zakat-outstanding']", text: "—"
 
     within "nav[aria-label='Zakat sections']" do
       click_link "Hawl Tracker"

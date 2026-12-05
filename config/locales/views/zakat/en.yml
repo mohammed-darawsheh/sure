@@ -146,6 +146,7 @@ en:
       payments: Payments & History
     labels:
       unknown: Unavailable
+      missing_amount: '—'
       unknown_date: Date unavailable
       not_applicable: Not applicable
       date: Date
@@ -311,6 +312,7 @@ en:
       months:
         ramadan: Ramadan
     review:
+      fix_account: Review account
       description: Review assets or transactions that need more information.
       empty: No review information is available yet.
       caught_up: There are no items to review.
@@ -347,7 +349,8 @@ en:
       nisab: Monetary Nisab
       calendar: Calendar
       currency: Display currency
-      preferences_help: Display currency follows your Sure family settings.
+      quote_currency: Quote currency
+      palestinian_currency: The published Palestinian threshold uses JOD. Choose Gold or Silver to assess in another currency.
     guide:
       title: Guide
       topics:

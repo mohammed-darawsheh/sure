@@ -28,20 +28,24 @@ class ZakatHanafiWorkflowTest < ApplicationSystemTestCase
       click_link "Settings"
     end
 
-    find_field("Display currency").find("option[value='JOD']").select_option
+    find_field("Display currency").find("option[value='USD']").select_option
     select "Palestinian published Nisab (JOD)", from: "Nisab standard"
+    assert_field "Display currency", with: "JOD", disabled: true
+    select "Gold", from: "Nisab standard"
+    assert_field "Display currency", disabled: false
+    select "Palestinian published Nisab (JOD)", from: "Nisab standard"
+    assert_field "Display currency", with: "JOD", disabled: true
     fill_in "Verified history starts on", with: opening
     select "I have confirmed the initial Nisab crossing on this date", from: "Starting evidence"
     click_button "Save assessment settings"
 
     within "nav[aria-label='Zakat sections']" do
-      click_link "Assets & Accounts"
+      click_link "Needs Review"
     end
+    click_link "Review account"
     within "#asset-#{account.id}" do
-      find("summary", text: "Verified savings").click
-      find("summary", text: "Review Zakat treatment").click
-      fill_in "Information applies from", with: opening
-      fill_in "Beneficial ownership fraction (0–1)", with: "1"
+      assert_field "Information applies from", with: opening.iso8601
+      assert_field "Beneficial ownership fraction (0–1)", with: /\A1(?:\.0)?\z/
       click_button "Save account review"
     end
     assert_current_path zakat_path(tab: "assets", asset: account.id)
@@ -99,10 +103,10 @@ class ZakatHanafiWorkflowTest < ApplicationSystemTestCase
 
     visit zakat_path(valuation_date: opening - 1.day)
     assert_text "Account history is incomplete."
-    assert_selector "[data-testid='zakat-outstanding']", text: "Unavailable"
+    assert_selector "[data-testid='zakat-outstanding']", text: "—"
 
     page.current_window.resize_to(390, 844)
-    assert_selector "[data-testid='zakat-outstanding']", text: "Unavailable"
+    assert_selector "[data-testid='zakat-outstanding']", text: "—"
     assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, page.evaluate_script("window.innerWidth")
   end
 end

@@ -10,6 +10,20 @@ class ZakatMvpTest < ActionDispatch::IntegrationTest
     sign_in @user
   end
 
+  test "invalid account review keeps the form and its errors visible" do
+    account = Account.create!(family: @user.family, owner: @user, name: "Review test", currency: "JOD", balance: 100,
+      accountable: Depository.new(subtype: "checking"))
+
+    patch save_position_zakat_path(valuation_date: @anniversary), params: {
+      zakat_position: { account_id: account.id, effective_on: @opening, category: "cash", ownership_fraction: "2" }
+    }
+
+    assert_response :unprocessable_entity
+    assert_select "details#asset-#{account.id}[open]" do
+      assert_select "button", text: "Save account review"
+    end
+  end
+
   test "configures a combined assessment, persists it once and records a partial payment once" do
     create_cash("Checking", 8000, "0.5")
     create_cash("Savings", 3000, "1")
@@ -30,7 +44,7 @@ class ZakatMvpTest < ActionDispatch::IntegrationTest
 
     get zakat_path(valuation_date: @anniversary)
     assert_response :success
-    assert_select "[data-testid='zakat-outstanding']", text: /175/
+    assert_select "[data-testid='zakat-outstanding']", text: "175.000 JOD"
     assert_select "main", text: /Hawl ending #{Regexp.escape(I18n.l(@anniversary, format: :long))}/
     assert_select "button", text: "Save assessment"
     assert_select "#zakat-breakdown", text: /Checking.*Savings/m
