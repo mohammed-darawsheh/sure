@@ -14,6 +14,22 @@ class AiConfigTest < ActiveSupport::TestCase
     @user = users(:family_admin)   # AI switch on
   end
 
+  test "Gemini configuration routes only account review and refreshes the snapshot" do
+    in_ai_setup("M2", family: @family) do
+      existing = Ai.plan(:bill_setup, family: @family, user: @user).model.name
+      refute Ai.plan(:suggest_account_type, family: @family, user: @user)
+      with_env_overrides("GEMINI_API_KEY" => "test-only", "GEMINI_MODEL" => "gemini-3.1-flash-lite", "GEMINI_REQUEST_TIMEOUT" => "8") do
+        model = Ai.plan(:suggest_account_type, family: @family, user: @user).model
+        assert_equal "gemini-3.1-flash-lite", model.name
+        assert_equal existing, Ai.plan(:bill_setup, family: @family, user: @user).model.name
+        refute model.endpoint.responses_api
+        with_env_overrides("GEMINI_MODEL" => nil) do
+          refute Ai.plan(:suggest_account_type, family: @family, user: @user)
+        end
+      end
+    end
+  end
+
   SETUPS.each_key do |id|
     test "#{id}: every non-chat feature's first route is today's provider and model" do
       in_ai_setup(id, family: @family) do

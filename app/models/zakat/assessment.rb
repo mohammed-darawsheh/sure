@@ -25,7 +25,7 @@ module Zakat
           return unavailable(:unavailable, :zakat_schema_required)
         end
 
-        @accounts = @viewer.accessible_accounts.includes(:accountable).order(:name, :id).to_a
+        @accounts = @viewer.accessible_accounts.includes(:accountable, :account_type_review).order(:name, :id).to_a
         @profile = Profile.find_by(user: @viewer)
         @positions = Position.accessible_to(@viewer).where(effective_on: ..@date)
           .order(:effective_on).group_by(&:account_id)
@@ -141,7 +141,8 @@ module Zakat
         hawl = cycle(@history_from, @date, @confirmed_start)
         due_on = hawl[:completed_on]
         due_day = day_at(due_on) if due_on
-        amount = Calculator.monetary_due(due_day[:net], currency: @currency) if due_day && @warnings.status == :complete
+        due_status = @warnings.status
+        amount = Calculator.monetary_due(due_day[:net], currency: @currency) if due_day && due_status.in?(%i[complete estimated])
 
         # Check later balance evidence separately from the completed cycle.
         if due_on && due_on < @date
@@ -151,9 +152,13 @@ module Zakat
         threshold = nisab(@date)
         @warnings.add(:missing_nisab, nil, @date) unless threshold[:amount]
         status = @warnings.status
-        amount = 0 if status == :complete && !due_day
+        if due_status == :estimated && status != :estimated && amount
+          previous_estimate = { date: due_on, amount: amount }
+          amount = nil
+        end
+        amount = 0 if status.in?(%i[complete estimated]) && !due_day
         snapshot_inputs = {
-          assets: display_assets(current), zakat_due: amount,
+          assets: display_assets(current), zakat_due: amount, previous_estimate: previous_estimate,
           monthly: (@include_monthly ? monthly_rows : []),
           nisab_groups: [ nisab_group(threshold, current[:net]) ],
           summary: { gross: (current[:gross] if current[:rows].values.any? { |row| !row[:amount].nil? && row[:status] != "deductible" }),
@@ -164,7 +169,7 @@ module Zakat
           upcoming: (upcoming_estimate(hawl, current, threshold) if status == :complete),
           assessment_contributions: assessment_contributions(due_day || current)
         }
-        record = record_attributes(amount, hawl, due_day, nisab(due_on)) if amount&.positive? && due_on
+        record = record_attributes(amount, hawl, due_day, nisab(due_on)) if amount&.positive? && due_on && @warnings.list.none? { |warning| warning[:severity] == :assumption }
         snapshot_inputs[:overlapping_saved_cycle] = overlapping_saved_cycle?(record) if record
         result(status, record: record, **snapshot_inputs)
       end
@@ -179,15 +184,19 @@ module Zakat
         @warnings.add(:transfer_timing, nil, @transfer_gap) if uncertain_transfer
         rows = @accounts.to_h do |account|
           position = position_on(account, date)
-          classification, reason = HanafiRules.classify(account, position)
+          type = account.accountable_type_on(date)
+          classification, reason = HanafiRules.classify(account, position, type: type)
           amount = case classification
           when "zakatable" then asset_amount(account, position, date)
           when "special_calculation" then metal_amount(account, position, date) if reason == :precious_metal
           when "deductible" then debt_amount(account, position, date)
+          when "excluded"
+            @warnings.add(reason, account.id, date)
+            0
           when "exempt" then 0
           end
           @warnings.add(reason, account.id, date) if amount.nil? && !@warnings.for_account(account.id)
-          [ account.id, { category: position&.category || HanafiRules.candidate_category(account),
+          [ account.id, { category: position&.category || HanafiRules.candidate_category(account, type: type),
                           status: classification, reason: reason, amount: amount, position: position } ]
         end
         values = rows.values
@@ -284,7 +293,12 @@ module Zakat
         return unless positions
 
         boundary = positions.bsearch_index { |position| position.effective_on > date } || positions.length
-        positions[boundary - 1] if boundary.positive?
+        if boundary.positive?
+          position = positions[boundary - 1]
+          return position unless account.account_type_review&.state == "converted"
+
+          position if Position::ACCOUNT_TYPES.fetch(position.category, []).include?(account.accountable_type_on(date))
+        end
       end
 
       def issue(code, account, date)
@@ -309,10 +323,11 @@ module Zakat
       def display_assets(current = nil)
         @accounts.map do |account|
           position = position_on(account, @date)
-          classification, reason = HanafiRules.classify(account, position)
+          type = account.accountable_type_on(@date)
+          classification, reason = HanafiRules.classify(account, position, type: type)
           classified = current&.fetch(:rows, {})&.fetch(account.id, nil)
           amount = classified&.fetch(:amount)
-          category = position&.category || HanafiRules.candidate_category(account)
+          category = position&.category || HanafiRules.candidate_category(account, type: type)
           raw_balance = @balances&.dig([ account.id, @date ])&.end_balance
           balance = raw_balance && (account.liability? ? raw_balance.abs : raw_balance)
           value = @prices.convert(balance, account.currency, @date) if balance
@@ -321,10 +336,10 @@ module Zakat
             reason = @warnings.for_account(account.id) || reason
           end
           {
-            id: account.id, name: account.name, type: asset_type(account, category), icon: account.accountable&.class&.icon || "wallet",
+            id: account.id, name: account.name, type: asset_type(account, category, type), icon: account.accountable&.class&.icon || "wallet",
             value: value, eligible: (amount unless classification == "deductible"),
             included: (amount if classification == "zakatable" || (classification == "special_calculation" && amount)),
-            excluded: (value if classification == "exempt"), deduction: (amount if classification == "deductible"),
+            excluded: (value if %w[exempt excluded].include?(classification)), deduction: (amount if classification == "deductible"),
             statuses: [ classification ], group_id: ("monetary" if %w[zakatable special_calculation deductible].include?(classification)),
             explanation: I18n.t("zakat.rules.#{reason}", default: [ :"zakat.warnings.codes.#{reason}", I18n.t("zakat.warnings.other") ]),
             purpose: (I18n.t("zakat.configuration.purposes.#{position.facts['current_purpose']}") if position&.facts&.fetch("current_purpose", nil).present?), weight_grams: (position.decimal("weight") if position&.facts&.fetch("unit", nil) == "g"),
@@ -333,12 +348,12 @@ module Zakat
         end
       end
 
-      def asset_type(account, category)
+      def asset_type(account, category, type)
         return "precious_metals" if category == "metals"
         return "liability" if account.liability?
 
         { "Depository" => "depository", "Property" => "property", "Vehicle" => "vehicle",
-          "Investment" => "investment", "Crypto" => "crypto" }.fetch(account.accountable_type, "other_asset")
+          "Investment" => "investment", "Crypto" => "crypto" }.fetch(type, "other_asset")
       end
 
       def hawl_lots(hawl, daily, verified)

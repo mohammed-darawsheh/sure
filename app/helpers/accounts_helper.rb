@@ -9,6 +9,12 @@ module AccountsHelper
     sync_account_path(account)
   end
 
+  def format_sidebar_money(money)
+    return format_money(money, unit: "JOD", format: "%n %u") if money && money.currency.iso_code == "JOD"
+
+    format_money(money)
+  end
+
   # How long a sidebar sparkline frame may spend fetching before
   # `turbo_frame_timeout_controller` replaces it with a warning badge.
   SPARKLINE_FRAME_TIMEOUT_MS = 10_000
@@ -97,7 +103,7 @@ module AccountsHelper
       .pick(Arel.sql("count(*)"), Arel.sql("max(account_providers.updated_at)"))
 
     [
-      family.build_cache_key("account_sidebar_tabs_v12", invalidate_on_data_updates: true),
+      family.build_cache_key("account_sidebar_tabs_v13", invalidate_on_data_updates: true),
       Current.user&.id,
       shares_version,
       providers_version,

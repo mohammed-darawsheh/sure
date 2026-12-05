@@ -41,6 +41,37 @@ class AiTransportContractTest < ActiveSupport::TestCase
     [ 529, "Overloaded", nil, Ai::Error::Upstream ]
   ].freeze
 
+  test "Gemini structured generation uses the compatible endpoint and rejects missing response content" do
+    endpoint = Ai::Config::Endpoint.new(name: "gemini_test", protocol: :compatible, api_key: "demoKey000",
+      base_url: "https://generativelanguage.googleapis.com/v1beta/openai/")
+    model = Ai::Config::Model.new(endpoint: endpoint, name: "gemini-3.1-flash-lite", capabilities: %i[structured_output])
+    url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    request = stub_request(:post, url).with(headers: { "Authorization" => "Bearer demoKey000" }) do |outbound|
+      body = JSON.parse(outbound.body)
+      body["response_format"]["type"] == "json_schema" && body["tools"].nil?
+    end
+    response = TRANSPORTS.fetch(:compatible).fetch(:ok).deep_dup.merge(model: model.name)
+    response[:choices][0][:message][:content] = '{"target":"vehicle"}'
+    request.to_return(status: 200, headers: JSON_HEADERS, body: response.to_json)
+    schema = { type: "object", properties: { target: { type: "string" } }, required: [ "target" ], additionalProperties: false }
+    transport = Ai::Transport.for(endpoint)
+    generate = -> { transport.generate_structured(model, instructions: "Classify", input: "Car", schema: schema) }
+    assert_equal({ "target" => "vehicle" }, generate.call)
+
+    response[:choices][0][:finish_reason] = "length"
+    request.to_return(status: 200, headers: JSON_HEADERS, body: response.to_json)
+    assert_raises(Ai::Error::InvalidOutput, &generate)
+
+    response[:choices][0][:finish_reason] = "stop"
+    response[:choices][0][:message][:content] = nil
+    request.to_return(status: 200, headers: JSON_HEADERS, body: response.to_json)
+    assert_raises(Ai::Error::InvalidOutput, &generate)
+
+    request.to_return(status: 401, headers: JSON_HEADERS, body: { error: { message: "demoKey000 private note" } }.to_json)
+    error = assert_raises(Ai::Error::Unauthorized, &generate)
+    assert_no_match(/demoKey000|private note/, error.message)
+  end
+
   TRANSPORTS.each do |protocol, spec|
     ERRORS.each do |status, message, code, expected|
       test "#{protocol}: HTTP #{status} #{code || message.truncate(30)} maps to #{expected.name.demodulize}" do

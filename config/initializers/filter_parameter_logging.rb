@@ -4,6 +4,7 @@
 # Use this to limit dissemination of sensitive information.
 # See the ActiveSupport::ParameterFilter documentation for supported notations and behaviors.
 Rails.application.config.filter_parameters += [
+  :review_description,
   :zakat_account_setting, :zakat_profile, :zakat_position, :zakat_metal_quote, :zakat_payment, /\Aq\z/,
   :endpoint, :p256dh, /\Aauth\z/i,
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :openai_access_token,

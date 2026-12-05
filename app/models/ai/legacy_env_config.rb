@@ -19,7 +19,7 @@ class Ai::LegacyEnvConfig
   EXTERNAL_ASSISTANT_TIMEOUT = 120 # Assistant::External::Client::TIMEOUT_READ
 
   # The inputs a snapshot depends on, so Ai::Config rebuilds when one changes.
-  ENV_PREFIXES = %w[OPENAI_ ANTHROPIC_ LLM_ JEV_ EMBEDDING_ VECTOR_STORE_ EXTERNAL_ASSISTANT_].freeze
+  ENV_PREFIXES = %w[GEMINI_ OPENAI_ ANTHROPIC_ LLM_ JEV_ EMBEDDING_ VECTOR_STORE_ EXTERNAL_ASSISTANT_].freeze
   SETTING_FIELDS = %i[
     openai_access_token openai_uri_base openai_model openai_request_timeout anthropic_access_token anthropic_model
     anthropic_base_url llm_provider jev_api_key jev_endpoint jev_model external_assistant_url external_assistant_token
@@ -45,15 +45,28 @@ class Ai::LegacyEnvConfig
     routes = LLM_FEATURES.index_with { |feature| route_list(feature, llm_models) }
     routes[:chat] = route_list(:chat, llm_models + [ agent_model ].compact)
     routes[:categorize] = route_list(:categorize, [ jev_model, *llm_models ].compact, conditions: { jev_model => :jev_family })
+    gemini = account_review_gemini
+    routes[:suggest_account_type] = route_list(:suggest_account_type, [ gemini ].compact)
     routes[:embed] = route_list(:embed, [ embed_route_model ].compact)
 
-    endpoints = (llm.values.map(&:first) + [ jev_model, agent_model, embed_model ].compact.map(&:endpoint)).uniq
-    models = (llm_models + [ jev_model, agent_model, embed_model, embed_route_model ]).compact.uniq
+    endpoints = (llm.values.map(&:first) + [ jev_model, agent_model, embed_model, gemini ].compact.map(&:endpoint)).uniq
+    models = (llm_models + [ jev_model, agent_model, embed_model, embed_route_model, gemini ]).compact.uniq
 
     Ai::Config.new(endpoints:, models:, routes: routes.reject { |_, list| list.empty? }, vector_store_backend: backend)
   end
 
   private
+    def account_review_gemini
+      key = env("GEMINI_API_KEY")
+      name = env("GEMINI_MODEL")
+      timeout = Integer(env("GEMINI_REQUEST_TIMEOUT") || "8", exception: false)
+      return unless key && name&.match?(/\Agemini-[a-z0-9][a-z0-9.-]*\z/) && timeout&.between?(2, 20)
+
+      endpoint = Ai::Config::Endpoint.new(name: "gemini_account_review", protocol: :compatible,
+        base_url: "https://generativelanguage.googleapis.com/v1beta/openai/", api_key: key, timeout_seconds: timeout, max_retries: 1)
+      Ai::Config::Model.new(endpoint: endpoint, name: name, capabilities: %i[structured_output])
+    end
+
     # [endpoint, model or nil]. A custom URL without a model gets an endpoint and no model, as
     # Provider::Registry builds no client for it (Setting.validate_openai_config!, #4408).
     def openai(vector_store:)

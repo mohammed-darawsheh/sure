@@ -45,6 +45,33 @@ class Zakat::AssessmentTest < ActiveSupport::TestCase
     assert_equal "7000", result.record[:breakdown].fetch(:nisab)
   end
 
+  test "an explicit exclusion shows an estimate without producing a payable record" do
+    create_position(Depository.new(subtype: "checking"), "cash", 9000)
+    excluded = create_position(Investment.new, "excluded", 2000)
+
+    result = Zakat::Assessment.new(@user, @due).call
+
+    assert_equal :estimated, result.snapshot.status
+    assert_equal BigDecimal("225"), result.snapshot.headline_amount
+    assert_nil result.record
+    assert_includes result.snapshot.warnings, {
+      code: :unsupported_excluded_from_estimate, severity: :assumption, account_id: excluded.id, date: @opening
+    }
+    assert_includes result.snapshot.assets.find { |asset| asset[:id] == excluded.id }[:statuses], "excluded"
+
+    later = Zakat::Assessment.new(@user, @due + 1.day).call.snapshot
+    assert_equal :incomplete, later.status
+    assert_nil later.headline_amount
+    assert_equal({ date: @due, amount: BigDecimal("225") }, later.previous_estimate)
+
+    Zakat::Position.find_by!(account: excluded).destroy!
+    result = Zakat::Assessment.new(@user, @due).call
+
+    assert_equal :incomplete, result.snapshot.status
+    assert_nil result.snapshot.headline_amount
+    assert_includes result.snapshot.warnings.pluck(:code), :unsupported_category
+  end
+
   test "shows an upcoming estimate separately from what is due today" do
     create_position(Depository.new(subtype: "checking"), "cash", 9000)
     snapshot = Zakat::Assessment.new(@user, @due - 1.day).call.snapshot

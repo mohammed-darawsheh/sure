@@ -2,7 +2,7 @@ module Zakat
   class Position < ApplicationRecord
     self.table_name = "zakat_positions"
 
-    CATEGORIES = %w[cash metals property vehicle personal debt inventory unsupported].freeze
+    CATEGORIES = %w[cash metals property vehicle personal debt inventory unsupported excluded].freeze
     PURPOSES = %w[personal rental operations resale agricultural mixed].freeze
     FACT_FIELDS = %i[original_purpose current_purpose metal weight unit purity karat confirmed_value valuation_currency
                      ineligible_cash debt_principal policy same_asset_not_counted verified_balance unrestricted].freeze
@@ -10,7 +10,8 @@ module Zakat
     ACCOUNT_TYPES = {
       "cash" => %w[Depository], "metals" => %w[Investment OtherAsset],
       "property" => %w[Property], "vehicle" => %w[Vehicle], "personal" => %w[OtherAsset],
-      "debt" => %w[Loan CreditCard OtherLiability], "inventory" => %w[OtherAsset], "unsupported" => %w[OtherAsset]
+      "debt" => %w[Loan CreditCard OtherLiability], "inventory" => %w[OtherAsset], "unsupported" => %w[OtherAsset],
+      "excluded" => Accountable::TYPES
     }.freeze
 
     belongs_to :user
@@ -55,13 +56,21 @@ module Zakat
       facts[key] == "1" || facts[key] == true
     end
 
+    def metal_details_confirmed?
+      return false unless category == "metals" && confirmed?("same_asset_not_counted") && facts["metal"].in?(%w[gold silver])
+      return true if decimal("confirmed_value")&.positive? && facts["valuation_currency"].present?
+
+      purity = decimal("purity") || (decimal("karat") if facts["metal"] == "gold")
+      facts["unit"].in?(%w[g kg]) && decimal("weight")&.positive? && purity&.positive?
+    end
+
     private
       def validate_account_access
         return unless user && account
 
         errors.add(:account, :invalid) unless user.accessible_accounts.exists?(id: account.id)
-        errors.add(:category, :invalid) unless ACCOUNT_TYPES.fetch(category, []).include?(account.accountable_type)
-        if account.accountable_type == "Investment" && account.accountable&.subtype != "gold"
+        errors.add(:category, :invalid) unless ACCOUNT_TYPES.fetch(category, []).include?(effective_on && account.accountable_type_on(effective_on))
+        if category == "metals" && account.accountable_type == "Investment" && account.accountable&.subtype != "gold"
           errors.add(:category, :invalid)
         end
       end

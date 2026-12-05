@@ -1,9 +1,27 @@
-<% if @snapshot.warnings.any? %>
+<% exclusions, warnings = @snapshot.warnings.partition { |warning| warning[:code].in?(%i[excluded_from_estimate unsupported_excluded_from_estimate]) } %>
+
+<% if warnings.any? %>
   <%= render DS::Alert.new(variant: :warning, title: t("zakat.warnings.title"), live: :polite) do %>
     <ul class="list-disc space-y-1 ps-4">
-      <% @snapshot.warnings.map { |warning| zakat_warning_text(warning) }.uniq.each do |message| %>
+      <% warnings.map { |warning| zakat_warning_text(warning) }.uniq.each do |message| %>
         <li><%= message %></li>
       <% end %>
     </ul>
+  <% end %>
+<% end %>
+
+<% if exclusions.any? %>
+  <%= render DS::Alert.new(variant: :info, title: t("zakat.warnings.exclusions.title")) do %>
+    <div class="space-y-2">
+      <% exclusions.group_by { |warning| warning[:code] }.each do |code, accounts| %>
+        <%= render DS::Disclosure.new(title: t("zakat.warnings.exclusions.#{code}", count: accounts.size), align: :left) do %>
+          <ul class="list-disc space-y-1 ps-4">
+            <% accounts.each do |warning| %>
+              <li><%= zakat_warning_context(warning) %></li>
+            <% end %>
+          </ul>
+        <% end %>
+      <% end %>
+    </div>
   <% end %>
 <% end %>

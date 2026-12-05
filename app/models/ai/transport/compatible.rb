@@ -3,7 +3,37 @@
 class Ai::Transport::Compatible < Ai::Transport::Base
   include Ai::Transport::RubyLlmAdapter
 
+  def generate_structured(model, instructions:, input:, schema:)
+    @structured_request = true
+    instrument("structured_generation", model:, request: { structured: true }) do
+      attempt do
+        chat = ruby_llm_chat(model, timeout: within_budget(endpoint.timeout_seconds))
+          .with_instructions(instructions).with_schema(schema).with_max_output_tokens(768)
+        chat.add_message(role: :user, content: input)
+        message = mapping_errors { chat.generate }
+        check_answering_model!(model.name, message.model)
+        raise Ai::Error::InvalidOutput, "incomplete structured response" unless message.finish_reason == :stop
+
+        content = message.content
+        content = JSON.parse(content) if content.is_a?(String) && content.bytesize <= 4096
+        raise Ai::Error::InvalidOutput, "invalid structured response" unless content.is_a?(Hash)
+
+        content
+      rescue JSON::ParserError
+        raise Ai::Error::InvalidOutput, "invalid structured response"
+      end
+    end
+  ensure
+    @structured_request = false
+  end
+
   private
+    def scrubbed(error)
+      return super unless @structured_request
+
+      error.class.new("Structured generation failed", status: error.status)
+    end
+
     def run_probe(model, check, timeout:)
       case check
       when :models then probe_models(model, timeout:)

@@ -19,7 +19,7 @@ module RuboCop
       class NoAiEnv < Base
         MSG = "Read AI configuration through Ai::Config (Ai.plan, Ai.available?), not ENV. " \
               "Only Ai::LegacyEnvConfig reads the deprecated variables. See docs/llm-guides/ai-pipeline.md."
-        AI_NAME = /\A(OPENAI|ANTHROPIC|LLM|JEV|EMBEDDING|AI|CATEGORIZATION|ASSISTANT|EXTERNAL_ASSISTANT|VECTOR_STORE)_/
+        AI_NAME = /\A(GEMINI|OPENAI|ANTHROPIC|LLM|JEV|EMBEDDING|AI|CATEGORIZATION|ASSISTANT|EXTERNAL_ASSISTANT|VECTOR_STORE)_/
         EXEMPT = %w[AI_DEBUG_MODE].freeze
 
         # ENV["X"], ENV.fetch("X", ...), ENV.key?("X")

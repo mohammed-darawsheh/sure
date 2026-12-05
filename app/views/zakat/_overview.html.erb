@@ -1,18 +1,23 @@
 <% totals = zakat_totals %>
+<% headline_amount = @snapshot.headline_amount %>
+<% previous_estimate = @snapshot.previous_estimate if headline_amount.nil? %>
 <% current_due_on = @snapshot.assessment_hawl[:completed_on] %>
 <% current_saved = @snapshot.obligations.any? { |obligation| obligation[:date] == current_due_on } if current_due_on %>
 <% contributions = @snapshot.obligations.flat_map { |obligation| zakat_contributions(obligation) } %>
 <% contributions += zakat_contributions(contributions: @snapshot.assessment_contributions) unless current_saved %>
 <% can_preview_payment = @snapshot.outstanding_total&.positive? && !Current.user.guest? %>
 <% new_assessment = @snapshot.zakat_due&.positive? && current_due_on && !current_saved %>
-<% can_save_assessment = new_assessment && !Current.user.guest? && !@snapshot.history_requires_review? %>
+<% can_save_assessment = new_assessment && @snapshot.status != :estimated && !Current.user.guest? && !@snapshot.history_requires_review? %>
 
 <%= render DS::Card.new(class: "gap-4") do %>
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="min-w-0">
-      <h2 class="text-sm font-medium text-secondary"><%= zakat_due_heading %></h2>
-      <p class="mt-1 break-words text-4xl font-semibold tabular-nums text-primary privacy-sensitive" data-testid="zakat-outstanding"><%= zakat_money(@snapshot.headline_amount) %></p>
-      <% if @snapshot.status == :incomplete && @snapshot.headline_amount %>
+      <h2 class="text-sm font-medium text-secondary"><%= previous_estimate ? t("zakat.overview.previous_estimate") : zakat_due_heading %></h2>
+      <p class="mt-1 break-words text-4xl font-semibold tabular-nums text-primary privacy-sensitive" data-testid="zakat-outstanding"><%= zakat_money(headline_amount || previous_estimate&.fetch(:amount)) %></p>
+      <% if previous_estimate %>
+        <p class="mt-2 max-w-prose text-sm text-secondary"><%= t("zakat.overview.previous_estimate_note", date: zakat_date(previous_estimate.fetch(:date))) %></p>
+        <%= render DS::Link.new(text: t("zakat.overview.view_estimate"), href: zakat_path(valuation_date: previous_estimate.fetch(:date))) %>
+      <% elsif @snapshot.status == :incomplete && headline_amount %>
         <p class="mt-2 max-w-prose text-sm text-secondary"><%= t("zakat.overview.incomplete") %></p>
       <% elsif @snapshot.status == :estimated %>
         <p class="mt-2 max-w-prose text-sm text-secondary"><%= t("zakat.overview.estimate_note") %></p>

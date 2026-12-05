@@ -15,6 +15,14 @@ en:
     warnings:
       title: Calculation warnings
       other: Some information could not be verified for this assessment.
+      exclusions:
+        title: Accounts excluded from the estimate
+        excluded_from_estimate:
+          one: "%{count} account needs historical review"
+          other: "%{count} accounts need historical review"
+        unsupported_excluded_from_estimate:
+          one: "%{count} account has an unsupported type"
+          other: "%{count} accounts have unsupported types"
       codes:
         missing_history: Account history is incomplete.
         missing_gold_price: A gold price is unavailable for this assessment.
@@ -24,6 +32,8 @@ en:
         unsupported_balance_sign: A negative or overdrawn balance could not be evaluated. Verify the dated account balance or record eligible debt separately.
         unknown_ownership: Ownership information is missing.
         unsupported_category: An asset category is not supported.
+        excluded_from_estimate: This account was excluded from the estimate. Review its historical evidence before using the estimate as a final amount.
+        unsupported_excluded_from_estimate: This account type is unsupported and was left out of the estimate.
         zakat_schema_required: The Zakat data tables have not been set up on this instance.
         missing_zakat_profile: Set the assessment dates and policies in Zakat settings.
         missing_configuration: An account needs a dated Zakat review.
@@ -102,6 +112,7 @@ en:
         confirmed_value: Verified metal-only manual valuations
         pure_content: Fine-metal content with dated quotes
       categories:
+        excluded: Exclude from estimate
         cash: Cash
         metals: Gold or silver
         property: Property or land
@@ -208,6 +219,9 @@ en:
       identified_unpaid: Identified unpaid Zakat
       identified_due: Identified Zakat
       estimated_due: Estimated Zakat
+      previous_estimate: Last available Zakat estimate
+      previous_estimate_note: "Estimate for the Hawl ending %{date}. A current calculation needs the information listed above."
+      view_estimate: View dated estimate
       assessed_due: Assessed Zakat
       unknown_due: Zakat due
       no_due: No Zakat due for this assessment

@@ -57,7 +57,7 @@ module AccountableResource
     # consumed with delete so a stale value can't leak into a later flow.
     return_path = safe_return_to(account_params[:return_to]) || session.delete(:return_to).presence || @account
     redirect_to return_path,
-                notice: t("accounts.create.success", type: accountable_type.name.underscore.humanize)
+                notice: account_creation_notice
   rescue ActiveRecord::RecordInvalid => e
     # `create_and_sync` saves with `save!`. A validation the user can trip from
     # the form (a half-filled loan rate change, say) must come back as the form
@@ -85,7 +85,7 @@ module AccountableResource
     # Assigning a balance can fail before the normal update path assigns the
     # other submitted fields. Keep them available for the 422 form without
     # persisting them.
-    update_params = account_params.except(:return_to, :balance, :opening_balance_date, :cost_basis_method)
+    update_params = account_params.except(:return_to, :balance, :opening_balance_date, :cost_basis_method, :accountable_type)
     # Every account type posts through here; only one with trades has lots to
     # sell. Applied after the other fields, since the same form can change a
     # crypto account's subtype and with it whether the account trades.
@@ -173,6 +173,14 @@ module AccountableResource
     # Whether `update` saved the account, for controllers that save more after it.
     def account_updated?
       @account_updated.present?
+    end
+
+    def account_creation_notice
+      if @account.accountable_type == "OtherAsset" && Current.user.preview_features_enabled?
+        t("account_type_reviews.messages.created")
+      else
+        t("accounts.create.success", type: accountable_type.name.underscore.humanize)
+      end
     end
 
     def logo_choice

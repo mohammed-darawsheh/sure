@@ -16,6 +16,15 @@
 
   <%= render "assessment" %>
   <%= render "warnings" %>
+  <% if @type_review_accounts.present? %>
+    <%= render DS::Alert.new(variant: :info, title: t("account_type_reviews.reminder", count: @type_review_accounts.size)) do %>
+      <div class="flex flex-wrap gap-2">
+        <% @type_review_accounts.each do |account| %>
+          <%= render DS::Link.new(text: account.name, href: account_type_review_path(account, valuation_date: @assessment_date), frame: :modal, variant: :secondary, size: :sm) %>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
   <% if @configuration_errors.present? %>
     <%= render DS::Alert.new(variant: :error, live: :assertive, message: @configuration_errors.to_sentence) %>
   <% end %>

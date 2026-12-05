@@ -1,6 +1,10 @@
 module Zakat
   class Warnings
-    NON_BLOCKING = { zakat_schema_required: :info }.freeze
+    NON_BLOCKING = {
+      zakat_schema_required: :info,
+      excluded_from_estimate: :assumption,
+      unsupported_excluded_from_estimate: :assumption
+    }.freeze
 
     def initialize
       @warnings = {}
@@ -26,7 +30,7 @@ module Zakat
       return :pending_sync if list.any? { |warning| warning[:code] == :pending_sync }
       return :incomplete if list.any? { |warning| warning[:severity] == :blocking }
 
-      :complete
+      list.any? { |warning| warning[:severity] == :assumption } ? :estimated : :complete
     end
   end
 end

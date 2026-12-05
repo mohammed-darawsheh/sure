@@ -1,3 +1,6 @@
+<% if Current.user.preview_features_enabled? && @account.accountable_type == "OtherAsset" && AccountTypeReview.manageable?(@account, Current.user) %>
+  <%= render DS::Link.new(text: t("account_type_reviews.title"), href: account_type_review_path(@account), frame: :modal, variant: :secondary) %>
+<% end %>
 <%= render UI::AccountPage.new(
       account: @account,
       chart_view: @chart_view,

@@ -29,7 +29,7 @@
         </div>
 
         <div class="ml-auto text-right shrink-0">
-          <%= tag.p format_money(account_group.total_money), class: "text-sm font-medium text-primary whitespace-nowrap privacy-sensitive" %>
+          <%= tag.p format_sidebar_money(account_group.total_money), class: "text-sm font-medium text-primary whitespace-nowrap privacy-sensitive" %>
           <% group_version = sidebar_sparkline_versions(Current.family)[account_group.accountable_type] %>
           <%= tag.div id: sidebar_sparkline_wrapper_id(copy, "total", group_version), data: kept_element_data do %>
             <%= turbo_frame_tag "#{account_group.key}_sparkline",
@@ -101,7 +101,7 @@
           </div>
 
           <div class="ml-auto text-right grow h-10">
-            <%= tag.p format_money(account.balance_money), class: "text-sm font-medium text-primary whitespace-nowrap privacy-sensitive" %>
+            <%= tag.p format_sidebar_money(account.balance_money), class: "text-sm font-medium text-primary whitespace-nowrap privacy-sensitive" %>
             <% account_version = sidebar_sparkline_versions(Current.family)[account.id] %>
             <%= tag.div id: sidebar_sparkline_wrapper_id(copy, account.id, account_version), data: kept_element_data do %>
               <%= turbo_frame_tag dom_id(account, :sparkline),

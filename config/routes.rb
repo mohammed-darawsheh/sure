@@ -747,6 +747,9 @@ Rails.application.routes.draw do
   end
 
   resources :accounts, only: %i[index new show destroy], shallow: true do
+    resource :type_review, only: %i[show update], controller: "account_type_reviews" do
+      post :suggest
+    end
     member do
       post :sync
       get :logo_options

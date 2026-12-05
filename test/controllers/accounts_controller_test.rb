@@ -17,6 +17,20 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_select "p.ml-auto.privacy-sensitive"
   end
 
+  test "sidebar shows the JOD code on group totals and individual account balances" do
+    @user.family.update!(currency: "JOD")
+    property = accounts(:property)
+    property.update!(balance: 12_850, currency: "JOD")
+    vehicle = accounts(:vehicle)
+
+    get root_url
+
+    assert_response :success
+    assert_select "#asset_property summary p.privacy-sensitive", text: "12,850.000 JOD"
+    assert_select "#asset_property a[href=?] p.privacy-sensitive", account_path(property), text: "12,850.000 JOD"
+    assert_select "#asset_vehicle a[href=?] p.privacy-sensitive", account_path(vehicle), text: vehicle.balance_money.format
+  end
+
   # Every provider but FinanceKit, which lists its accounts on its own, shows its
   # connections here through the query its adapter declares.
   test "index loads each provider's connections with its declared query" do

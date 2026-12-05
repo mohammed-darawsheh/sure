@@ -2,12 +2,12 @@ module Zakat
   class Snapshot
     attr_reader :currency, :assets, :nisab_groups, :lots, :reviews, :obligations,
                 :payments, :nisab_history, :as_of, :status, :warnings, :methodology,
-                :zakat_due, :summary, :assessment_hawl, :assessment_contributions, :upcoming, :monthly
+                :zakat_due, :summary, :assessment_hawl, :assessment_contributions, :upcoming, :monthly, :previous_estimate
 
     def initialize(currency:, assets: [], nisab_groups: [], lots: [], reviews: [],
                    obligations: [], payments: nil, nisab_history: [], as_of: nil, status: :unavailable,
                    warnings: [], methodology: {}, zakat_due: nil, historical_assessments: false, summary: {}, assessment_hawl: {},
-                   assessment_contributions: [], upcoming: nil, monthly: [], overlapping_saved_cycle: false)
+                   assessment_contributions: [], upcoming: nil, monthly: [], overlapping_saved_cycle: false, previous_estimate: nil)
       @currency = currency
       @assets = assets
       @nisab_groups = nisab_groups
@@ -19,6 +19,7 @@ module Zakat
       @warnings = warnings
       @methodology = methodology
       @zakat_due = zakat_due
+      @previous_estimate = previous_estimate
       @summary = summary
       @assessment_hawl = assessment_hawl
       @assessment_contributions = assessment_contributions

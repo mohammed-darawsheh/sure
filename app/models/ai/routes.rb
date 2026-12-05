@@ -9,6 +9,8 @@ module Ai::Routes
   MATRIX = {
     chat:              { lane: :interactive, needs: %i[tools streaming],        consent: :user,
                          sends: %i[chat_messages looked_up_financial_data stored_document_text] },
+    suggest_account_type: { lane: :interactive, needs: %i[structured_output], consent: :user,
+                            sends: %i[account_review_name account_review_description account_review_context] },
     bill_setup:        { lane: :interactive, needs: %i[structured_output],      consent: :user,
                          sends: %i[transaction_dates transaction_amounts transaction_names category_names bill_configuration] },
     extract_pdf:       { lane: :prompt,      needs: %i[structured_output],      consent: :user,   # vision, documents, ocr: per way of reading

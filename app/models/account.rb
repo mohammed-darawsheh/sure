@@ -1,4 +1,6 @@
 class Account < ApplicationRecord
+  has_one :account_type_review, dependent: :destroy
+
   include AASM, Syncable, Monetizable, Chartable, Linkable, Enrichable, Anchorable, Reconcileable, TaxTreatable, Logoable
 
   before_validation :assign_default_owner, if: -> { owner_id.blank? }
@@ -959,6 +961,15 @@ class Account < ApplicationRecord
   # "Cash" = "Liquid"
   # "Non-cash" = "Illiquid"
   # "Investment" = A mix of both, including brokerage cash (liquid) and holdings (illiquid)
+  def accountable_type_on(date)
+    review = account_type_review
+    if review&.state == "converted" && date < review.effective_on
+      "OtherAsset"
+    else
+      accountable_type
+    end
+  end
+
   def balance_type
     case accountable_type
     when "Depository", "CreditCard"

@@ -1,0 +1,57 @@
+<% header_title t("account_type_reviews.title") %>
+<% review = @review if @review&.current_for?(@account) %>
+<%= render DS::Dialog.new(disable_frame: !turbo_frame_request?) do |dialog| %>
+  <% dialog.with_header(title: t("account_type_reviews.title"), subtitle: @account.name) %>
+  <% dialog.with_body do %>
+    <div class="space-y-4">
+      <p class="text-sm text-secondary"><%= t("account_type_reviews.current_type", type: @account.accountable.singular_display_name) %></p>
+      <% if @error %>
+        <%= render DS::Alert.new(variant: :warning, message: @error) %>
+      <% end %>
+      <% if review&.reason.present? %>
+        <p class="text-sm text-primary"><%= review.reason %></p>
+      <% end %>
+      <% if review&.state.in?(%w[failed requesting kept]) %>
+        <%= render DS::Alert.new(variant: :info, message: t("account_type_reviews.states.#{review.state}")) %>
+      <% end %>
+      <% if @account.accountable_type == "OtherAsset" %>
+        <% if @targets.empty? %>
+          <%= render DS::Alert.new(variant: :info, message: t("account_type_reviews.messages.unsupported")) %>
+        <% elsif ai_feature_available?(:suggest_account_type) && review&.state != "suggested" %>
+          <%= styled_form_with url: suggest_account_type_review_path(@account, valuation_date: params[:valuation_date]), class: "space-y-2", data: { turbo: turbo_frame_request? } do |form| %>
+            <%= form.hidden_field :fingerprint, value: @fingerprint, id: nil %>
+            <%= form.text_field :review_description, value: @description, label: review&.question || t("account_type_reviews.description"), maxlength: 300 %>
+            <p class="text-sm text-secondary"><%= t("account_type_reviews.ai_data") %></p>
+            <%= render DS::Button.new(text: t("account_type_reviews.suggest"), type: :submit, data: { turbo_submits_with: t("account_type_reviews.loading") }, variant: :secondary) %>
+          <% end %>
+        <% elsif @targets.any? && !ai_feature_available?(:suggest_account_type) %>
+          <p class="text-sm text-secondary"><%= t("account_type_reviews.ai_unavailable") %></p>
+        <% end %>
+        <p class="text-sm text-secondary"><%= t("account_type_reviews.metals_help") %></p>
+        <div class="flex flex-wrap gap-2">
+          <% %w[gold silver].each do |metal| %>
+            <%= render DS::Link.new(text: t("account_type_reviews.review_#{metal}"),
+                  href: zakat_path(tab: "assets", asset: @account.id, review_account: "1", metal: metal, valuation_date: params[:valuation_date], anchor: "asset-#{@account.id}"),
+                  frame: :_top, variant: (review&.decision == "review_#{metal}" ? :primary : :secondary)) %>
+          <% end %>
+        </div>
+        <%= styled_form_with url: account_type_review_path(@account), method: :patch, class: "space-y-3", data: { turbo_frame: "_top" } do |form| %>
+          <%= form.hidden_field :fingerprint, value: @fingerprint, id: nil %>
+          <%= form.hidden_field :confirmation_id, value: @confirmation_id %>
+          <% if @targets.any? %>
+            <p class="text-sm text-secondary"><%= t("account_type_reviews.conversion_effect") %></p>
+          <% end %>
+          <% selected = params[:choice].presence_in([*@targets, "keep_other"]) %>
+          <% selected ||= review.target if review&.decision == "suggest_change" %>
+          <%= form.select :choice, [*@targets, "keep_other"].map { |option| [t("account_type_reviews.targets.#{option}"), option] }, { label: t("account_type_reviews.choice"), selected: selected, include_blank: true }, required: true %>
+          <%= render DS::Button.new(text: t("account_type_reviews.confirm"), type: :submit) %>
+        <% end %>
+      <% end %>
+      <% if turbo_frame_request? %>
+        <%= render DS::Button.new(text: t("account_type_reviews.later"), type: :button, variant: :ghost, data: { action: "DS--dialog#close" }) %>
+      <% else %>
+        <%= render DS::Link.new(text: t("account_type_reviews.later"), href: account_path(@account), variant: :ghost) %>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>

@@ -4,8 +4,11 @@ module Zakat
     RATE = BigDecimal("0.025")
     NISAB_WEIGHTS = { "gold" => BigDecimal("87.48"), "silver" => BigDecimal("612.36") }.freeze
 
-    def self.classify(account, position)
-      candidate = candidate_category(account)
+    def self.classify(account, position, type: account.accountable_type)
+      candidate = candidate_category(account, type: type)
+      if position&.category == "excluded"
+        return [ "excluded", candidate ? :excluded_from_estimate : :unsupported_excluded_from_estimate ]
+      end
       return [ "unsupported", :unsupported_category ] unless candidate
       return [ "needs_review", :missing_configuration ] unless position
       return [ "unsupported", :unsupported_category ] if position.category == "unsupported"
@@ -26,8 +29,8 @@ module Zakat
       end
     end
 
-    def self.candidate_category(account)
-      case account.accountable_type
+    def self.candidate_category(account, type: account.accountable_type)
+      case type
       when "Depository" then "cash"
       when "Property" then "property"
       when "Vehicle" then "vehicle"

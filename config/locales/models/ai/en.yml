@@ -13,6 +13,7 @@ en:
       user_disabled:
         member: "%{feature} needs AI turned on. You can turn it on from the AI assistant."
     consent_rows:
+      suggest_account_type: Account type suggestions
       bill_setup: Bills
       categorize: Categories
       chat: Chat
@@ -20,6 +21,9 @@ en:
       embed: Documents
       extract_pdf: PDF import
     sends:
+      account_review_name: A shortened account name
+      account_review_description: A shortened account description or clarification
+      account_review_context: Your language and the available account types
       bill_configuration: The bill's current settings
       category_names: Your category names
       chat_messages: Your chat messages

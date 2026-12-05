@@ -57,6 +57,12 @@ module ZakatHelper
     end
   end
 
+  def zakat_review_start(account, date)
+    opening = [ @profile&.history_from, date ].compact.min
+    conversion = account.account_type_review&.effective_on
+    conversion && conversion <= date ? [ opening, conversion ].max : opening
+  end
+
   def zakat_asset_path(id, **options)
     zakat_tab_path("assets", asset: id, anchor: "asset-#{id}", **options)
   end
@@ -77,9 +83,13 @@ module ZakatHelper
 
   def zakat_warning_text(warning)
     message = t("zakat.warnings.codes.#{warning[:code]}", default: t("zakat.warnings.other"))
+    [ message, zakat_warning_context(warning).presence ].compact.join(" · ")
+  end
+
+  def zakat_warning_context(warning)
     asset = @snapshot.assets.find { |item| item[:id] == warning[:account_id] }
     date = zakat_date(warning[:date]) if warning[:date]
-    [ message, asset&.fetch(:name, nil), date ].compact.join(" · ")
+    [ asset&.fetch(:name, nil), date ].compact.join(" · ")
   end
 
   def zakat_assets

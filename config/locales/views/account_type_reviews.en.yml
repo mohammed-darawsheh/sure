@@ -1,0 +1,33 @@
+en:
+  account_type_reviews:
+    title: Review account type
+    current_type: "Current type: %{type}"
+    description: "Short description (optional)"
+    ai_data: The AI provider receives the account name and this description or the existing notes. Leave out sensitive details.
+    ai_unavailable: AI suggestions are unavailable. You can choose the account type below.
+    suggest: Ask for a suggestion
+    loading: Reviewing account type…
+    metals_help: For physical gold or silver, review its Zakat details here.
+    review_gold: Review as gold for Zakat
+    review_silver: Review as silver for Zakat
+    choice: Account type
+    confirm: Confirm account type
+    later: Later
+    conversion_effect: Confirming a new type changes this account in Sure. Its records stay on the same account. Historical Zakat assessments keep their original account type.
+    targets:
+      vehicle: Vehicle
+      property: Property
+      keep_other: Keep Other Asset
+    states:
+      failed: The suggestion could not be prepared. Try again or choose manually.
+      requesting: A suggestion is being prepared. You can choose manually at any time.
+      kept: This account was confirmed as Other Asset.
+    messages:
+      created: Other Asset created. Open Review account type to check its classification.
+      stale: The account changed while you were reviewing it. Check the current details and try again.
+      unsupported: This account cannot currently be converted. You can keep it as Other Asset.
+      kept: Account kept as Other Asset.
+      converted: Account type changed.
+    reminder:
+      one: "%{count} Other Asset account has an outstanding type review."
+      other: "%{count} Other Asset accounts have outstanding type reviews."

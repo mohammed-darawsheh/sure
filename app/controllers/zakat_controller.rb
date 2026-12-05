@@ -203,7 +203,10 @@ class ZakatController < ApplicationController
       @metal_quote ||= Zakat::MetalQuote.new(currency: @profile.currency, priced_on: Date.current)
       @positions = Zakat::Position.accessible_to(Current.user).where(effective_on: ..(@assessment_date || Date.current))
         .order(:effective_on).index_by(&:account_id)
-      @configurable_accounts = Current.user.accessible_accounts.includes(:accountable).index_by(&:id)
+      @configurable_accounts = Current.user.accessible_accounts.includes(:accountable, :account_type_review, :account_shares).index_by(&:id)
+      @type_review_accounts = @configurable_accounts.values.select do |account|
+        !@positions[account.id]&.metal_details_confirmed? && AccountTypeReview.pending_for?(account, Current.user)
+      end
       @legacy_settings = Zakat::AccountSetting.accessible_to(Current.user).index_by(&:account_id)
     end
 

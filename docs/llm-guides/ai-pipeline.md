@@ -112,6 +112,7 @@ flowchart LR
 | Feature | Lane | Needs | Consent row | Sends |
 |---|---|---|---|---|
 | `chat` | interactive | tools, streaming | Chat (user) | Your chat messages; The financial data the assistant looks up to answer; The text of statements stored in your vault |
+| `suggest_account_type` | interactive | structured_output | Account type suggestions (user) | A shortened account name; A shortened account description or clarification; Your language and the available account types |
 | `bill_setup` | interactive | structured_output | Bills (user) | Transaction dates; Transaction amounts; Transaction names; Your category names; The bill's current settings |
 | `extract_pdf` | prompt | structured_output | PDF import (user) | The document you upload |
 | `embed` | prompt | embedding | Documents (user) | Your uploaded documents, as whole files to a vector store or as text chunks to an embedding model |

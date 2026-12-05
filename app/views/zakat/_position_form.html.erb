@@ -1,13 +1,19 @@
+<% evaluation_date = @assessment_date || Date.current %>
+<% native_type = account.accountable_type_on(evaluation_date) %>
+<% candidate = Zakat::HanafiRules.candidate_category(account, type: native_type) %>
 <% position = @position if @position&.account_id == account.id %>
-<% position ||= @positions[account.id] || Zakat::Position.new(category: Zakat::HanafiRules.candidate_category(account), effective_on: [@profile&.history_from, @assessment_date || Date.current].compact.min, ownership_fraction: @legacy_settings[account.id]&.ownership_fraction || (1 if account.owned_by?(Current.user))) %>
-<% categories = Zakat::Position::ACCOUNT_TYPES.select { |_, types| types.include?(account.accountable_type) }.keys %>
-<% if categories.any? && Zakat::HanafiRules.candidate_category(account) %>
+<% saved_position = @positions[account.id] %>
+<% position ||= saved_position if saved_position && Zakat::Position::ACCOUNT_TYPES.fetch(saved_position.category, []).include?(native_type) %>
+<% position ||= Zakat::Position.new(category: candidate || "excluded", effective_on: zakat_review_start(account, evaluation_date), ownership_fraction: @legacy_settings[account.id]&.ownership_fraction || (1 if account.owned_by?(Current.user))) %>
+<% categories = Zakat::Position::ACCOUNT_TYPES.select { |_, types| types.include?(native_type) }.keys %>
+<% requested_metal = params[:metal].presence_in(%w[gold silver]) if @asset == account.id && params[:review_account] == "1" && categories.include?("metals") && !position.errors.any? %>
+<% if categories.any? %>
   <%= render DS::Disclosure.new(title: t("zakat.configuration.review_account"), align: :left, open: position.errors.any? || (@asset == account.id && params[:review_account] == "1")) do %>
     <%= styled_form_with scope: :zakat_position, model: position, namespace: "zakat-#{account.id}", url: save_position_zakat_path(valuation_date: @assessment_date), method: :patch, class: "space-y-3" do |form| %>
       <%= form.hidden_field :account_id, value: account.id %>
       <div class="grid gap-3 @xl:grid-cols-3">
         <%= form.date_field :effective_on, label: t("zakat.configuration.effective_on"), max: Date.current, required: true %>
-        <%= form.select :category, zakat_options("categories", categories), { label: t("zakat.assets.type") }, required: true %>
+        <%= form.select :category, zakat_options("categories", categories), { label: t("zakat.assets.type"), selected: requested_metal ? "metals" : position.category }, required: true %>
         <%= form.number_field :ownership_fraction, label: t("zakat.configuration.ownership"), min: 0, max: 1, step: "any" %>
       </div>
 
@@ -27,9 +33,9 @@
           <% end %>
         <% end %>
         <% if categories.include?("metals") %>
-          <%= render DS::Disclosure.new(title: t("zakat.configuration.metal_details"), align: :left, open: position.category == "metals") do %>
+          <%= render DS::Disclosure.new(title: t("zakat.configuration.metal_details"), align: :left, open: requested_metal.present? || position.category == "metals") do %>
             <div class="grid gap-3 @xl:grid-cols-2">
-              <%= fields.select :metal, zakat_options("metals", %w[gold silver]), { label: t("zakat.configuration.metal"), selected: position.facts["metal"], include_blank: true } %>
+              <%= fields.select :metal, zakat_options("metals", %w[gold silver]), { label: t("zakat.configuration.metal"), selected: requested_metal || position.facts["metal"], include_blank: true } %>
               <%= fields.number_field :weight, label: t("zakat.configuration.weight"), min: 0, step: "any", value: position.facts["weight"] %>
               <%= fields.select :unit, [%w[g g], %w[kg kg]], { label: t("zakat.configuration.unit"), selected: position.facts["unit"], include_blank: true } %>
               <%= fields.number_field :purity, label: t("zakat.configuration.purity"), min: 0, max: 1, step: "any", value: position.facts["purity"] %>

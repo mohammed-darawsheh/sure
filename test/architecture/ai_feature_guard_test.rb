@@ -5,6 +5,7 @@ require "test_helper"
 class AiFeatureGuardTest < ActiveSupport::TestCase
   # "Controller#action" => the feature it starts.
   AI_ACTIONS = {
+    "AccountTypeReviewsController#suggest" => :suggest_account_type,
     "Bills::SmartConfigurationsController#show" => :bill_setup,
     "RecurringTransactions::SmartFillsController#create" => :bill_setup,
     "FamilyMerchantsController#enhance" => :enhance_merchants
@@ -22,7 +23,7 @@ class AiFeatureGuardTest < ActiveSupport::TestCase
   ].freeze
 
   # What a controller has to mention to start an AI feature. A new one needs its action above.
-  AI_STARTERS = /RecurringTransaction::AiSetupSuggester|EnhanceProviderMerchantsJob/
+  AI_STARTERS = /RecurringTransaction::AiSetupSuggester|EnhanceProviderMerchantsJob|request_suggestion!/
 
   AI_ACTIONS.each do |action, feature|
     test "#{action} requires #{feature}" do
