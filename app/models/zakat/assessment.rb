@@ -113,10 +113,12 @@ module Zakat
           current = @tracker.value_on(@date)
           threshold = nisab(@date)
         end
-        @warnings.add(:missing_nisab, nil, @date) unless threshold[:amount] || last
+        @warnings.add(:missing_nisab, nil, @date) if !threshold[:amount] && !last && current[:gross].positive?
         status = @warnings.status
         reliable = %i[complete estimated].include?(status)
-        years.each { |year| @records[year[:completed_on]] = record_attributes(year) } if reliable
+        years.each do |year|
+          @records[year[:completed_on]] = record_attributes(year) if %i[complete estimated].include?(year[:status])
+        end
         hawl = last || { started_on: @tracker.started_on }
         amount = (last&.fetch(:amount) || Ledger::ZERO) if reliable
         day = last&.fetch(:day) || current
@@ -125,11 +127,11 @@ module Zakat
           remaining = [ UmmAlQura.month_index(@tracker.expected_due_on) - UmmAlQura.month_index(@date), 1 ].max
           { date: @tracker.expected_due_on, amount: projected, monthly: projected / remaining }
         end
-        result(status, record: @records.values.last, assets: display_assets(current), zakat_due: amount,
+        result(status, record: (@records.values.last if reliable), assets: display_assets(current), zakat_due: amount,
           nisab_groups: [ nisab_group(threshold, current[:net]) ], summary: current.slice(:gross, :net, :deductions),
           lots: hawl_lots(hawl, day, status), assessment_hawl: hawl.slice(:started_on, :completed_on),
           upcoming: open_estimate, assessment_contributions: assessment_contributions(day),
-          completed_years: @records.values, monthly: monthly_rows(last))
+          completed_years: @records.values, monthly: (status == :pending_sync ? [] : monthly_rows(last)))
       end
 
       def monthly_rows(last)
@@ -254,7 +256,7 @@ module Zakat
             contributions << { asset_id: nil, included: hidden.sum { |row| BigDecimal(row.fetch("included")) }, currency: saved.currency }
           end
           live = @records[saved.due_on]
-          comparable = %i[complete estimated].include?(status) && (saved.breakdown.fetch("account_ids", []) - allowed.to_a).empty? && saved.currency == @currency
+          comparable = (live || %i[complete estimated].include?(status)) && (saved.breakdown.fetch("account_ids", []) - allowed.to_a).empty? && saved.currency == @currency
           { id: saved.id, date: saved.due_on, amount: saved.amount, currency: saved.currency, confirmed: true,
             superseded: saved.superseded_at.present?, stale: comparable && saved.superseded_at.nil? && saved.inputs_digest != (live&.fetch(:inputs_digest) || "withdrawn"),
             revised_amount: live&.fetch(:amount) || Ledger::ZERO, contributions: contributions }

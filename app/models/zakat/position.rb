@@ -24,6 +24,13 @@ module Zakat
     validate :validate_facts
     validate :validate_account_access
 
+    def self.categories_for(account)
+      categories = ACCOUNT_TYPES.select { |_, types| types.include?(account.accountable_type) }.keys
+      return categories - [ "metals" ] if account.accountable_type == "Investment" && account.accountable.subtype != "gold"
+
+      categories
+    end
+
     def validate_facts
       unless facts.is_a?(Hash) && facts.keys.all? { |key| FACT_FIELDS.map(&:to_s).include?(key) }
         errors.add(:facts, :invalid)

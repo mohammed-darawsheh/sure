@@ -61,7 +61,7 @@
       <% table.with_column(t("zakat.payments.amount"), numeric: true) { |row| zakat_money(row[:amount]) } %>
     <% end %>
     <%= render "stat_grid", stats: [[t("zakat.overview.deductions"), zakat_money(year[:breakdown][:deductions])], [t("zakat.years.prior"), zakat_money(year[:breakdown][:prior_zakat])]], layout: "@lg:grid-cols-2" %>
-    <%= render DS::Link.new(text: t("zakat.guide.title"), href: zakat_tab_path(panel: "guide"), variant: :ghost) %>
+    <%= render DS::Link.new(text: t("zakat.guide.title"), href: zakat_tab_path(panel: "guide", rules: 1, anchor: "zakat-support"), variant: :ghost) %>
     <% if year[:due_on] != current_due_on && !Current.user.guest? && @snapshot.obligations.none? { |row| row[:date] == year[:due_on] && !row[:superseded] } %>
       <%= form_with url: save_assessment_zakat_path(valuation_date: year[:due_on]), method: :post do %>
         <%= render DS::Button.new(text: t("zakat.configuration.save_assessment"), type: :submit, variant: :secondary) %>

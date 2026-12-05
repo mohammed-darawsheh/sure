@@ -5,6 +5,7 @@ module Zakat
     def initialize(accounts:, viewer:, profile:, date:, warnings:, prices:, positions:, balances:)
       @accounts, @profile, @warnings, @prices = accounts, profile, warnings, prices
       @positions, @balances = positions, balances
+      @loan_schedules = {}
       @defaults = accounts.index_with do |account|
         category = HanafiRules.candidate_category(account) || "unsupported"
         Position.new(category: category, ownership_fraction: account.owned_by?(viewer) ? 1 : 0,
@@ -107,7 +108,7 @@ module Zakat
           amount = ZERO
           @warnings.add(reason, account.id, date) if Warnings::CODES.key?(reason)
         end
-        [ account.id, { status: status, reason: reason, category: position.category, position: position, amount: amount } ]
+        [ account.id, { status: status, reason: reason, category: position.category, account_type: account.accountable_type, position: position, amount: amount } ]
       end
       gross = rows.values.reject { |row| row[:status] == "deductible" }.sum(ZERO) { |row| row[:amount] || ZERO }
       transfer_amounts(date).each do |(id, currency), amount|
@@ -213,7 +214,7 @@ module Zakat
         return outstanding if @profile.debt_policy == "full_balance"
 
         @warnings.add(:default_debt_policy, account.id, date) unless @profile.debt_policy
-        schedule = account.accountable.amortization_schedule
+        schedule = @loan_schedules.fetch(account.id) { @loan_schedules[account.id] = account.accountable.amortization_schedule }
         due = UmmAlQura.anniversary(date)
         if schedule && due
           principal = schedule.payments.select { |payment| payment.date > date && payment.date <= due }.sum(ZERO) { |payment| payment.principal.amount }

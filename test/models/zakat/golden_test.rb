@@ -197,6 +197,41 @@ class Zakat::GoldenTest < ActiveSupport::TestCase
     assert_equal 0, snapshot.assets.find { |row| row[:id] == account.id }[:eligible]
   end
 
+  test "first visit estimates owned cash without writing settings and loads balances once for a three-year window" do
+    @user.family.update!(currency: "JOD")
+    @profile.destroy!
+    first = @start.prev_year(2)
+    quote(first)
+    15.times do
+      account = cash(1000)
+      balance(account, first, 1000)
+    end
+    Zakat::Position.where(user: @user).delete_all
+    assert_no_difference("Zakat::Profile.count") do
+      assert_queries_match(/FROM "balances"/, count: 1) do
+        result = assess
+        assert_includes result.warnings.pluck(:code), :missing_zakat_profile
+        assert_includes result.warnings.pluck(:code), :default_classification
+      end
+    end
+    @user.accessible_accounts.each { |account| account.balances.where(date: first).delete_all }
+    assert_due "375", status: :estimated, warning: :assumed_hawl_start
+  end
+
+  test "H-CASH-1 H-DEBT-2 overdrafts reduce the pool and inverse FX uses the actual rate" do
+    cash(10_000)
+    cash(-1000, currency: "USD")
+    [ @start, @due ].each { |date| ExchangeRate.create!(from_currency: "JOD", to_currency: "USD", date: date, rate: "2") }
+    assert_due "237.5"
+  end
+
+  test "H-METAL-3 excluded low-purity jewellery cannot preserve a cash hawl" do
+    account = cash(10_000)
+    asset(OtherAsset.new, "metals", 0, facts: { metal: "gold", unit: "g", weight: "100", karat: "9" })
+    balance(account, @due - 2, 0)
+    assert_due "0", status: :estimated, warning: :low_purity_metal
+  end
+
   private
     def assess(date = @due)
       Zakat::Assessment.new(@user, date).call.snapshot

@@ -41,7 +41,7 @@ module Zakat
         end
         if started_on
           @completed << { started_on: started_on, completed_on: date, opening: @opening, day: day, reference: reference,
-            amount: self.class.due(day[:net], @currency), start_reason: @start_reason }
+            amount: self.class.due(day[:net], @currency), start_reason: @start_reason, status: @warnings.status }
         end
         @start_reason = if date == from && confirmed
           :known

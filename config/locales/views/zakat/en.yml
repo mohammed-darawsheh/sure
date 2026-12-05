@@ -398,6 +398,8 @@ en:
       currency: Display currency
       preferences_help: Display currency follows your Sure family settings.
     guide:
+      register: Calculation rules and sources
+      rules: AAOIFI Shari’ah Standard 35 on Zakah
       title: Guide
       topics:
         zakat:

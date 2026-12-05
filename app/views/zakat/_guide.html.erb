@@ -8,4 +8,8 @@
       <p class="px-3 pb-2 text-sm text-secondary"><%= t("zakat.guide.topics.#{topic}.body") %></p>
     <% end %>
   <% end %>
+  <%= render DS::Disclosure.new(title: t("zakat.guide.register"), align: :left, open: params[:rules].present?) do %>
+    <div class="overflow-x-auto text-sm text-secondary"><%= markdown(Rails.root.join("docs/zakat/rules.md").read) %></div>
+  <% end %>
+  <%= render DS::Link.new(text: t("zakat.guide.rules"), href: "https://estandards.aaoifi.com/aaoifi-standards/ss-35-zakah", variant: :ghost) %>
 <% end %>

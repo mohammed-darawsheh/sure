@@ -2,6 +2,7 @@ require "test_helper"
 
 class ZakatMvpTest < ActionDispatch::IntegrationTest
   setup do
+    travel_to Date.new(2027, 7, 1)
     @user = users(:empty)
     @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => true))
     @user.family.update!(auto_sync_on_login: false)
@@ -97,15 +98,38 @@ class ZakatMvpTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "saved history groups revoked contributions without disclosing names or IDs" do
+    accounts = [ accounts(:depository), accounts(:credit_card) ]
+    record = Zakat::AssessmentRecord.create!(user: @user, period_started_on: @opening, due_on: @anniversary,
+      currency: "JOD", amount: 250, rule_set_id: Zakat::HanafiRules::ID,
+      breakdown: { account_ids: accounts.map(&:id), contributions: accounts.map { |account| { asset_id: account.id, included: "5000" } } })
+    snapshot = Zakat::Assessment.new(@user, @anniversary).call.snapshot
+    assert_equal record.id, snapshot.obligations.sole[:id]
+    assert_equal 10_000, snapshot.obligations.sole[:contributions].sole[:included]
+    get zakat_path(tab: "payments", valuation_date: @anniversary)
+    assert_select "main", text: /An account you no longer have access to/
+    accounts.each do |account|
+      assert_not_includes response.body, account.id
+      assert_select "main", text: /#{Regexp.escape(account.name)}/, count: 0
+    end
+  end
+
   test "G20 recalculation versions a changed obligation and moves its payments" do
-    create_cash("Checking", 10_000, "1")
+    account = Account.create_and_sync({ family: @user.family, owner: @user, name: "Checking",
+      currency: "JOD", balance: 10_000, accountable_type: "Depository" }, opening_balance_date: @opening)
+    perform_enqueued_jobs(only: SyncJob)
+    Zakat::Position.create!(account: account, user: @user, effective_on: @opening, category: "cash", ownership_fraction: 1)
     Zakat::Profile.create!(user: @user, confirmed_start: true, history_from: @opening, currency: "JOD")
     post save_assessment_zakat_path(valuation_date: @anniversary)
     assert_response :see_other
     record = Zakat::AssessmentRecord.active.find_by!(user: @user)
     payment = Zakat::Payment.create!(assessment_record: record, amount: 50, paid_on: @anniversary, request_id: SecureRandom.uuid)
-    account = @user.accessible_accounts.find_by!(name: "Checking")
-    account.balances.where(date: Date.new(2026, 6, 1)..).update_all(start_cash_balance: 8000, balance: 8000)
+    assert_equal 250, record.amount
+    post transactions_path, params: { entry: { account_id: account.id, date: Date.new(2026, 6, 1),
+      amount: "2000", currency: "JOD", nature: "outflow", name: "Backdated expense", entryable_type: "Transaction",
+      entryable_attributes: { kind: "standard" } } }
+    assert_redirected_to account_path(account)
+    perform_enqueued_jobs(only: SyncJob)
     get zakat_path(tab: "payments", valuation_date: @anniversary)
     assert_select "main", text: /Records changed since saved.*250.*200/m
     post recalculate_assessment_zakat_path(obligation_id: record.id)

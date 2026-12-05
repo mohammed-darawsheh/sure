@@ -5,14 +5,20 @@ module Zakat
     NISAB_GOLD_GRAMS = BigDecimal("85")
 
     def self.rule_for(row)
-      return "H-CASH-1" if row[:reason] == :owned_cash_balance
-      return "H-ELIG-2" if %i[unknown_ownership restricted_funds not_owned].include?(row[:reason])
-      return "H-TRADE-1" if row[:reason] == :trade_inventory
-      return "H-INV-5" if row[:reason] == :restricted_retirement
-      return "H-AGRI-1" if row[:reason] == :unsupported_category && row[:position].facts["current_purpose"] == "agricultural"
-      return "H-EXEMPT-2" if row[:position].facts["current_purpose"] == "rental"
-
-      { "metals" => "H-METAL-2", "debt" => "H-DEBT-1", "investment" => "H-INV-1", "crypto" => "H-INV-4" }.fetch(row[:category], "H-EXEMPT-1")
+      position = row.fetch(:position)
+      case row[:reason]
+      when :owned_cash_balance then "H-CASH-1"
+      when :eligible_debt then row[:account_type] == "Loan" ? "H-DEBT-3" : "H-DEBT-2"
+      when :unknown_ownership, :restricted_funds, :not_owned then "H-ELIG-2"
+      when :trade_inventory then "H-TRADE-1"
+      when :restricted_retirement then "H-INV-5"
+      when :investment_holdings then position.facts["holding_purpose"] == "trade" ? "H-INV-2" : "H-INV-3"
+      when :crypto_assumption then "H-INV-4"
+      when :low_purity_metal then "H-METAL-3"
+      when :precious_metal, :missing_metal_valuation, :missing_metal_type, :missing_silver_price then "H-METAL-2"
+      when :operating_or_personal_use then position.facts["current_purpose"] == "rental" ? "H-EXEMPT-2" : "H-EXEMPT-1"
+      when :unsupported_category then "H-AGRI-1" if position.facts["current_purpose"] == "agricultural"
+      end
     end
 
     def self.classify(account, position)

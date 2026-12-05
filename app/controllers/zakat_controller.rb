@@ -188,13 +188,19 @@ class ZakatController < ApplicationController
 
     def load_configuration
       @profile ||= Zakat::Profile.find_by(user: Current.user) || Zakat::Profile.new(currency: Current.family.primary_currency_code)
-      quote_date = Date.iso8601(params[:price_date].to_s) rescue nil
+      quote_date = parse_quote_date(params[:price_date])
       @metal_quote ||= Zakat::MetalQuote.new(currency: @profile.currency, priced_on: quote_date || Date.current,
         metal: params[:metal].presence_in(%w[gold silver]) || "gold")
       @positions = Zakat::Position.accessible_to(Current.user).where(effective_on: ..Date.current)
         .order(:effective_on).index_by(&:account_id)
       @configurable_accounts = Current.user.accessible_accounts.includes(:accountable).index_by(&:id)
       @legacy_settings = Zakat::AccountSetting.accessible_to(Current.user).index_by(&:account_id)
+    end
+
+    def parse_quote_date(value)
+      Date.iso8601(value) if value.is_a?(String)
+    rescue Date::Error
+      nil
     end
 
     def configuration_saved

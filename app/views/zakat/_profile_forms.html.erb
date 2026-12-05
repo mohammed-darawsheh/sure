@@ -1,7 +1,7 @@
 <%= styled_form_with scope: :zakat_profile, model: @profile, url: save_profile_zakat_path, method: :patch, class: "space-y-3" do |form| %>
   <div class="grid gap-3 @xl:grid-cols-2">
     <%= form.select :currency, zakat_currency_options, { label: t("zakat.settings.currency"), selected: @profile.currency } %>
-    <%= render DS::Link.new(text: t("zakat.configuration.standards.gold"), href: zakat_tab_path(panel: "guide"), variant: :ghost) %>
+    <%= render DS::Link.new(text: t("zakat.configuration.standards.gold"), href: zakat_tab_path(panel: "guide", rules: 1, anchor: "zakat-support"), variant: :ghost) %>
     <%= form.date_field :history_from, label: t("zakat.configuration.history_from"), max: Date.current, required: true %>
     <%= form.select :confirmed_start, [[t("zakat.configuration.zero_opening"), false], [t("zakat.configuration.confirmed_crossing"), true]], { label: t("zakat.configuration.opening_evidence") } %>
     <%= form.select :debt_policy, zakat_options("debt_policies", Zakat::Profile::DEBT_POLICIES), { label: t("zakat.configuration.debt_policy"), include_blank: t("zakat.configuration.review_required") } %>
