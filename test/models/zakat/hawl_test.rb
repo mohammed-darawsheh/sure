@@ -53,11 +53,11 @@ class HawlTest < ActiveSupport::TestCase
     assert_equal({ status: :incomplete, reason: :missing_or_invalid_balance, date: missing_date }, evaluate(@anniversary, balances))
   end
 
-  test "leaves an anniversary on an absent thirtieth day unresolved" do
+  test "keeps the hawl open before a clamped anniversary" do
     start = Date.new(2025, 7, 25)
     result = Zakat::Hawl.call(started_on: start, valuation_date: @anniversary, balances: daily_balances(@anniversary, "7000"))
 
-    assert_equal({ status: :incomplete, reason: :unresolved_anniversary, date: start }, result)
+    assert_equal({ status: :not_completed, started_on: start }, result)
   end
 
   private

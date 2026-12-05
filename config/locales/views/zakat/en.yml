@@ -1,5 +1,6 @@
 en:
   zakat:
+    month_names: [Muharram, Safar, Rabi I, Rabi II, Jumada I, Jumada II, Rajab, Shaban, Ramadan, Shawwal, Dhu al-Qadah, Dhu al-Hijjah]
     title: Zakat Lens
     subtitle: Understand and track your Zakat obligations.
     unavailable: Zakat data will appear here when the calculation is available.
@@ -16,6 +17,31 @@ en:
       title: Calculation warnings
       other: Some information could not be verified for this assessment.
       codes:
+        default_classification: "Review the default treatment and ownership of this account."
+        shared_account_not_counted: "Shared account excluded until you enter your ownership share."
+        restricted_funds: "Restricted funds are excluded until access is confirmed."
+        review_other_asset: "Personal possession excluded. Review if held as metal or trade stock."
+        default_debt_policy: "Loan deductions use principal payable in the next lunar year."
+        loan_schedule_unavailable: "Loan schedule unavailable. The outstanding balance was used."
+        transfer_in_transit: "An internal transfer is included while in transit."
+        classification_applied_retroactively: "The earliest account review also applies to earlier dates."
+        stale_manual_metal_value: "The metal valuation is over 30 days old."
+        estimated_start_price: "A nearby quote was used to look for the start of the year."
+        fx_rate_from_earlier_date: "Conversion uses a rate from the preceding five days."
+        earlier_metal_price: "The latest preceding metal quote was used."
+        stale_metal_price: "The metal quote is between eight and thirty days old."
+        missing_silver_price: "Silver excluded. Add a silver quote for this date."
+        account_history_starts: "The balance is treated as zero before the first tracked date."
+        stale_balance: "The latest balance is more than three days old."
+        no_balance_data: "Add a dated balance or sync this account."
+        anchor_below_nisab: "Net wealth was below nisab on the declared date. A later crossing is used."
+        assumed_hawl_start: "The first tracked day was already above nisab. Confirm your zakat year anchor."
+        last_sync_failed: "The most recent sync failed or was cancelled."
+        balances_may_be_outdated: "Entries may have changed since the last balance update."
+        low_purity_metal: "Metal below 50% purity is excluded unless acquired and held for resale."
+        restricted_retirement: "Restricted retirement assets are excluded until access is confirmed."
+        crypto_assumption: "Cryptocurrency is included at market value."
+        precautionary_full_value: "The full holdings value is included until a zakatable ratio is known."
         missing_history: Account history is incomplete.
         missing_gold_price: A gold price is unavailable for this assessment.
         stale_gold_price: The gold price is outdated.
