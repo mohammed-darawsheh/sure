@@ -41,7 +41,8 @@ class Zakat::FinancialData
     latest_family = family.ordered.first
     latest = syncs.ordered.reorder(:syncable_id, created_at: :desc, id: :desc)
       .select("DISTINCT ON (syncable_id) syncs.*").index_by(&:syncable_id)
-    changes = Entry.where(account_id: ids, date: ..valuation_date).group(:account_id).maximum(:updated_at)
+    freshness = Arel.sql("CASE WHEN updated_at = balance_neutral_edited_at THEN balance_neutral_previous_at ELSE updated_at END")
+    changes = Entry.where(account_id: ids, date: ..valuation_date).group(:account_id).maximum(freshness)
     ids.index_with do |id|
       next :pending_sync if pending_family || pending.include?(id)
       next :unverified_sync if latest_family && (!latest_family.completed? || latest_family.cancel_requested_at)

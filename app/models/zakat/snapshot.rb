@@ -2,11 +2,12 @@ module Zakat
   class Snapshot
     attr_reader :currency, :assets, :nisab_groups, :lots, :reviews, :obligations,
                 :payments, :nisab_history, :as_of, :status, :warnings, :methodology,
-                :zakat_due, :summary, :assessment_hawl, :assessment_contributions, :upcoming
+                :zakat_due, :summary, :assessment_hawl, :assessment_contributions, :upcoming, :monthly
 
     def initialize(currency:, assets: [], nisab_groups: [], lots: [], reviews: [],
                    obligations: [], payments: nil, nisab_history: [], as_of: nil, status: :unavailable,
-                   warnings: [], methodology: {}, zakat_due: nil, historical_assessments: false, summary: {}, assessment_hawl: {}, assessment_contributions: [], upcoming: nil)
+                   warnings: [], methodology: {}, zakat_due: nil, historical_assessments: false, summary: {}, assessment_hawl: {},
+                   assessment_contributions: [], upcoming: nil, monthly: [], overlapping_saved_cycle: false)
       @currency = currency
       @assets = assets
       @nisab_groups = nisab_groups
@@ -22,18 +23,20 @@ module Zakat
       @assessment_hawl = assessment_hawl
       @assessment_contributions = assessment_contributions
       @upcoming = upcoming
+      @monthly = monthly
+      @overlapping_saved_cycle = overlapping_saved_cycle
       @historical_assessments = historical_assessments
       @obligations = obligations.select { |obligation| confirmed_obligation?(obligation) }
       @payment_history_available = !payments.nil?
       @payments = Array(payments).select { |payment| @obligations.any? { |obligation| obligation[:id] == payment[:obligation_id] } }
     end
 
-    def self.available?
-      Rails.env.local?
+    def self.for_viewer(viewer, assessment_date:, monthly: false)
+      Assessment.new(viewer, assessment_date, monthly: monthly).call.snapshot
     end
 
-    def self.for_viewer(viewer, assessment_date:)
-      Assessment.new(viewer, assessment_date).call.snapshot
+    def history_requires_review?
+      @overlapping_saved_cycle || obligations.any? { |obligation| obligation[:review_required] }
     end
 
     def historical_assessments?
@@ -73,7 +76,7 @@ module Zakat
     def headline_amount
       if currency_obligations.any?
         outstanding_total || identified_total
-      elsif status.in?([ :complete, :estimated ])
+      elsif status.in?([ :complete, :estimated ]) || assessment_hawl[:completed_on]
         zakat_due
       end
     end

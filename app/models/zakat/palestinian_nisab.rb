@@ -24,6 +24,8 @@ module Zakat
 
     def self.call(valuation_date:)
       date = valuation_date.is_a?(Date) ? valuation_date.to_date : Date.iso8601(valuation_date)
+      return { status: :incomplete } if date.year > DECISIONS.first.fetch(:decision_date).year
+
       decision = DECISIONS.find { |entry| entry.fetch(:decision_date) <= date }
 
       return { status: :incomplete } unless decision

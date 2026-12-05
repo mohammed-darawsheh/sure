@@ -54,12 +54,123 @@ class Zakat::AssessmentTest < ActiveSupport::TestCase
     assert_equal BigDecimal("225"), snapshot.upcoming[:amount]
   end
 
+  test "a later interior gap leaves coverage incomplete while preserving the verified cycle" do
+    account = create_position(Depository.new(subtype: "checking"), "cash", 9000)
+    later = @due + 2.days
+    account.balances.create!(date: later, currency: "JOD", balance: 9000, start_cash_balance: 9000)
+
+    result = Zakat::Assessment.new(@user, later).call
+    assert_equal :incomplete, result.snapshot.status
+    assert_includes result.snapshot.warnings, { code: :missing_valuation, severity: :blocking, account_id: account.id, date: @due + 1.day }
+    assert_equal BigDecimal("225"), result.snapshot.headline_amount
+    assert_equal @due, result.record.fetch(:due_on)
+  end
+
+  test "a recalculated zero and shifted anniversary invalidate the saved anchor" do
+    account = create_position(Depository.new(subtype: "checking"), "cash", 9000)
+    saved = save_assessment
+    account.balances.find_by!(date: @opening + 1.day).update!(balance: 0, start_cash_balance: 0)
+    later = @due + 1.day
+    account.balances.create!(date: later, currency: "JOD", balance: 9000, start_cash_balance: 9000)
+
+    snapshot = Zakat::Assessment.new(@user, later).call.snapshot
+    obligation = snapshot.obligations.sole
+    assert_equal :stale, obligation.fetch(:verification)
+    assert_equal 0, obligation.fetch(:recalculated_amount)
+    assert_operator obligation.fetch(:prospective_due_on), :>, @due
+    assert snapshot.history_requires_review?
+    assert_equal 225, saved.reload.amount
+  end
+
+  test "a reverified saved cycle supplies the next opening anchor" do
+    account = create_position(Depository.new(subtype: "checking"), "cash", 9000)
+    save_assessment
+    later = @due + 1.day
+    account.balances.create!(date: later, currency: "JOD", balance: 9000, start_cash_balance: 9000)
+
+    snapshot = Zakat::Assessment.new(@user, later).call.snapshot
+    assert_equal :saved, snapshot.obligations.sole.fetch(:verification)
+    assert_not snapshot.history_requires_review?
+    assert_equal @due, snapshot.assessment_hawl.fetch(:started_on)
+  end
+
+  test "a missing required observation makes a saved cycle unverifiable and leaves payment history intact" do
+    account = create_position(Depository.new(subtype: "checking"), "cash", 9000)
+    saved = save_assessment
+    payment = Zakat::Payment.create!(assessment_record: saved, paid_on: @due, amount: 25, request_id: SecureRandom.uuid)
+    account.balances.find_by!(date: @opening + 2.days).destroy!
+
+    result = Zakat::Assessment.new(@user, @due).call
+    obligation = result.snapshot.obligations.sole
+    assert_equal :unverifiable, obligation.fetch(:verification)
+    assert_nil obligation[:recalculated_amount]
+    assert_includes obligation.fetch(:verification_warnings).pluck(:code), :missing_valuation
+    assert_equal 200, result.snapshot.outstanding_total
+    assert_equal payment.id, result.snapshot.payments.sole.fetch(:id)
+    assert_nil result.record
+  end
+
+  test "monthly estimates use dated valuations, with zero and missing observations kept distinct" do
+    account = create_position(Depository.new(subtype: "checking"), "cash", 9000)
+    missing = Date.new(2026, 2, 18)
+    zero = Date.new(2026, 3, 20)
+    account.balances.find_by!(date: missing).destroy!
+    account.balances.find_by!(date: zero).update!(balance: 0, start_cash_balance: 0)
+
+    snapshot = Zakat::Assessment.new(@user, @due, monthly: true).call.snapshot
+    rows = snapshot.monthly.index_by { |row| row.fetch(:date) }
+    assert_nil rows.fetch(missing).fetch(:amount)
+    assert_includes rows.fetch(missing).fetch(:warnings).pluck(:severity), :blocking
+    assert_equal 0, rows.fetch(zero).fetch(:amount)
+    assert_equal 225, rows.fetch(@due).fetch(:amount)
+    assert_nil snapshot.zakat_due
+    assert_operator rows.size, :<=, 12
+  end
+
+  test "prior rules cannot supply opening evidence and records without account provenance stay hidden" do
+    account = create_position(Depository.new(subtype: "checking"), "cash", 9000)
+    profile = Zakat::Profile.find_by!(user: @user)
+    profile.update!(confirmed_start: false)
+    older = Zakat::AssessmentRecord.create!(user: @user, currency: "JOD", amount: 225, rule_set_id: "earlier_rules",
+      period_started_on: @opening - 1.year, due_on: @opening + 1.day,
+      breakdown: { account_ids: [ account.id ], policy: profile.attributes.slice("nisab_standard", "debt_policy", "metal_policy") })
+    Zakat::AssessmentRecord.create!(user: @user, currency: "JOD", amount: 999, rule_set_id: Zakat::HanafiRules::ID,
+      period_started_on: @opening - 1.year, due_on: @opening + 2.days)
+
+    result = Zakat::Assessment.new(@user, @due).call
+    assert_equal :incomplete, result.snapshot.status
+    assert_includes result.snapshot.warnings.pluck(:code), :unconfirmed_start
+    assert_equal [ older.id ], result.snapshot.obligations.pluck(:id)
+    assert_nil result.record
+  end
+
   test "an unavailable FX observation never becomes a zero or a final amount" do
     create_position(Depository.new(subtype: "checking"), "cash", 9000, currency: "USD")
     snapshot = Zakat::Assessment.new(@user, @due).call.snapshot
     assert_equal :incomplete, snapshot.status
     assert_nil snapshot.headline_amount
     assert_includes snapshot.warnings.pluck(:code), :missing_fx_rate
+  end
+
+  test "loads exact-day FX for a manual metal valuation in a third currency" do
+    create_position(OtherAsset.new, "metals", 10_000,
+      facts: { "metal" => "gold", "same_asset_not_counted" => "1", "confirmed_value" => "10000", "valuation_currency" => "USD" })
+    ExchangeRate.create!(from_currency: "USD", to_currency: "JOD", date: @opening, rate: "0.7")
+
+    snapshot = Zakat::Assessment.new(@user, @opening).call.snapshot
+    assert_equal :complete, snapshot.status, snapshot.warnings.inspect
+    assert_equal 7000, snapshot.summary[:net]
+  end
+
+  test "calendar dates outside the supported range are incomplete before loading daily evidence" do
+    create_position(Depository.new(subtype: "checking"), "cash", 9000)
+    Zakat::Profile.find_by!(user: @user).update!(history_from: Date.new(1900, 1, 1))
+    Zakat::Prices.expects(:new).never
+
+    snapshot = Zakat::Assessment.new(@user, @due).call.snapshot
+    assert_equal :incomplete, snapshot.status
+    assert_nil snapshot.zakat_due
+    assert_includes snapshot.warnings.pluck(:code), :unresolved_anniversary
   end
 
   test "a later personal asset review is not applied to an earlier assessment" do
@@ -103,6 +214,11 @@ class Zakat::AssessmentTest < ActiveSupport::TestCase
   end
 
   private
+    def save_assessment
+      result = Zakat::Assessment.new(@user, @due).call
+      Zakat::AssessmentRecord.create!(result.record.merge(user: @user))
+    end
+
     def create_position(accountable, category, value, facts: {}, currency: "JOD")
       account = Account.create!(name: "#{category}-#{Account.count}", owner: @user, family: @user.family,
         accountable: accountable, currency: currency, balance: value)

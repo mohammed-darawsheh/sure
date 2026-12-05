@@ -19,8 +19,8 @@ en:
         missing_history: Account history is incomplete.
         missing_gold_price: A gold price is unavailable for this assessment.
         stale_gold_price: The gold price is outdated.
-        missing_fx_rate: An exchange rate is unavailable for this assessment.
-        missing_valuation: An account valuation is missing.
+        missing_fx_rate: An exchange rate is unavailable for this assessment. Verify the rate on the specified date.
+        missing_valuation: An account valuation is missing. Verify the dated account balance in Sure.
         unsupported_balance_sign: A balance could not be evaluated.
         unknown_ownership: Ownership information is missing.
         unsupported_category: An asset category is not supported.
@@ -32,7 +32,7 @@ en:
         unknown_purpose: An asset's use or acquisition purpose needs confirmation.
         agricultural_review: Agricultural activity needs a separate assessment.
         missing_nisab: No usable Nisab is available for this date.
-        unconfirmed_start: The beginning of the Hawl is unconfirmed.
+        unconfirmed_start: The beginning of the Hawl is unconfirmed. Verify a zero opening balance or the initial Nisab crossing in Zakat settings.
         unresolved_anniversary: The available lunar calendar cannot resolve the anniversary.
         missing_or_invalid_balance: A daily balance required for the Hawl is missing or invalid.
         unverified_sync: A reliable completed balance synchronization is needed.
@@ -54,6 +54,7 @@ en:
       saved: Zakat information saved.
       payment_saved: Payment recorded.
       assessment_saved: Assessment saved.
+      assessment_changed: Review the saved assessment history before saving a new calculation. The original assessments and payments have been preserved.
       assessment_unavailable: Only a completed assessment can be saved.
       nisab_standard: Nisab standard
       history_from: Verified history starts on
@@ -132,7 +133,12 @@ en:
       agricultural_review: Agricultural Zakat requires separate assessment.
       trade_inventory: Property acquired and held for resale is valued as trade inventory.
       operating_or_personal_use: This asset is held for use, rental, or operations.
+    monthly:
+      description: Each row estimates 2.5% of eligible net wealth at the start of a lunar month if it meets Nisab. These estimates are separate from obligations and must never be added together.
+      estimate: Monthly estimate
+      no_rows: No lunar month starts are available within the verified assessment dates.
     tabs:
+      monthly: Monthly Breakdown
       overview: Overview
       assets: Assets & Accounts
       hawl: Hawl Tracker
@@ -212,7 +218,8 @@ en:
       included_amount: "%{amount} included"
       eligibility: Wealth eligibility
       confirmed_wealth: Confirmed wealth inputs
-      new_assessment: "New assessment to save: %{amount}"
+      new_assessment: "New assessment for the Hawl ending %{date}: %{amount}"
+      assessed_cycle: "Assessment for the Hawl ending %{date}."
       unsupported_count:
         one: One account is outside the automatic assessment.
         other: "%{count} accounts are outside the automatic assessment."
@@ -313,6 +320,15 @@ en:
       provide_details: Provide details
       save: Save response
     payments:
+      changed_result: "Saved assessment: %{saved}. Recalculated assessment: %{current}. Payments remain attached to the saved amount."
+      changed_date: "The recalculated Hawl ended on %{date}."
+      prospective_date: "The current evidence points to a possible Hawl anniversary on %{date}."
+      unverifiable_result: The saved amount and payments are preserved. Current evidence cannot verify this cycle.
+      history_review: Review the saved history before saving another assessment. A saved cycle overlaps this calculation, has changed, or needs more evidence.
+      verification:
+        saved: Saved and verified
+        stale: Saved result changed
+        unverifiable: Verification unavailable
       description: Review identified obligations and payment history.
       obligations: Identified obligations
       history: Payment history

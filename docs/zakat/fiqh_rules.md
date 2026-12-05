@@ -22,7 +22,10 @@ incomplete.
 The engine multiplies daily cash values by their ownership fractions
 and adds the owned amounts before evaluating nisab and hawl. The
 Palestinian nisab table uses the latest recorded decision in effect on
-the day being tested.
+the day being tested. Within a year with a recorded decision, dates before its
+publication use the preceding decision when available. Dates beyond the latest
+published Gregorian year return incomplete until new evidence is added. The
+published amounts are market-based estimates that Dar Al-Ifta can revise.
 
 A positive balance below nisab between the start and the anniversary
 keeps the hawl active. A confirmed zero resets it. At the Umm al-Qura
@@ -37,6 +40,17 @@ owned JOD 3,000 savings make JOD 7,000 in owned cash. With a verified
 start on 2025-06-26 and the same total on the 2026-06-16 anniversary,
 zakat is JOD 175. A missing savings balance on a required date makes
 the amount unknown.
+
+## Umm al-Qura coverage
+
+The month-start table covers 1 Muharram 1420 AH (April 17, 1999) up to
+the exclusive boundary at 1 Muharram 1501 AH (November 17, 2077). Its
+973 boundaries match ICU's `islamic-umalqura` calendar. Anniversary
+calculations require the target month and its closing boundary. A
+start on lunar day 30 remains unresolved when its anniversary month
+has only 29 days. The preview preserves this policy pending approval
+of a religious rule for that case. Calendar coverage does not extend
+the validity of the Palestinian Nisab decisions.
 
 ## Result and limits
 

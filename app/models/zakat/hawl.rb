@@ -16,12 +16,13 @@ module Zakat
       anniversary = nil
 
       (started_on..valuation_date).each do |date|
-        balance = BigDecimal(balances[date].to_s, exception: false)
-        unless balance&.finite? && balance >= 0
+        balance = observation(balances[date])
+        gross = balances.equal?(wealth_balances) ? balance : observation(wealth_balances[date])
+        unless balance && gross
           return { status: :incomplete, reason: :missing_or_invalid_balance, date: date }
         end
 
-        if BigDecimal(wealth_balances[date].to_s, exception: false)&.zero?
+        if gross.zero?
           current_start = anniversary = nil
           next
         end
@@ -54,5 +55,11 @@ module Zakat
 
       { status: :not_completed, started_on: current_start }
     end
+
+    def self.observation(value)
+      amount = value.is_a?(BigDecimal) ? value : BigDecimal(value.to_s, exception: false)
+      amount if amount&.finite? && amount >= 0
+    end
+    private_class_method :observation
   end
 end

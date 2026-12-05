@@ -3,7 +3,7 @@
 <% categories = Zakat::Position::ACCOUNT_TYPES.select { |_, types| types.include?(account.accountable_type) }.keys %>
 <% if categories.any? && Zakat::HanafiRules.candidate_category(account) %>
   <%= render DS::Disclosure.new(title: t("zakat.configuration.review_account"), align: :left, open: position.errors.any?) do %>
-    <%= styled_form_with scope: :zakat_position, model: position, namespace: "zakat-#{account.id}", url: save_position_zakat_path, method: :patch, class: "space-y-3" do |form| %>
+    <%= styled_form_with scope: :zakat_position, model: position, namespace: "zakat-#{account.id}", url: save_position_zakat_path(valuation_date: @assessment_date), method: :patch, class: "space-y-3" do |form| %>
       <%= form.hidden_field :account_id, value: account.id %>
       <div class="grid gap-3 @xl:grid-cols-3">
         <%= form.date_field :effective_on, label: t("zakat.configuration.effective_on"), max: Date.current, required: true %>

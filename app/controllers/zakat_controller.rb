@@ -1,9 +1,10 @@
 class ZakatController < ApplicationController
-  TABS = %w[overview assets hawl review payments].freeze
+  TABS = %w[overview assets hawl review monthly payments].freeze
   GROUPS = %w[maturity account status source].freeze
   LOT_STATUSES = %w[completed pending waiting interrupted review].freeze
 
-  before_action :require_local_preview!, :require_preview_features!
+  before_action :require_preview_features!
+  before_action :protect_financial_response
   before_action :require_non_guest!, only: %i[update save_profile save_position save_quote save_assessment record_payment]
   before_action :require_zakat_schema!, only: %i[update save_profile save_position save_quote save_assessment record_payment]
   before_action :load_snapshot, only: %i[show payment]
@@ -55,13 +56,19 @@ class ZakatController < ApplicationController
   end
 
   def save_position
+    @assessment_date = assessment_date_param
+    return head :unprocessable_entity if @invalid_assessment_date
+
     attributes = params.expect(zakat_position: [ :account_id, :effective_on, :category, :ownership_fraction, { facts: Zakat::Position::FACT_FIELDS } ])
     saved = Current.user.with_lock do
       account = Current.user.accessible_accounts.find(attributes.require(:account_id))
       @position = Zakat::Position.find_or_initialize_by(user: Current.user, account: account, effective_on: attributes[:effective_on])
       @position.update(attributes.slice(:category, :ownership_fraction).merge(facts: attributes[:facts]&.to_h || {}))
     end
-    return redirect_to(zakat_path(tab: "assets", asset: @position.account_id), notice: t("zakat.configuration.saved"), status: :see_other) if saved
+    if saved
+      return redirect_to(zakat_path(tab: "assets", asset: @position.account_id, valuation_date: @assessment_date),
+        notice: t("zakat.configuration.saved"), status: :see_other)
+    end
 
     render_configuration_errors(@position, tab: "assets", asset: @position.account_id)
   rescue ActiveRecord::RecordNotFound
@@ -85,12 +92,28 @@ class ZakatController < ApplicationController
 
     saved = Current.user.with_lock do
       result = Zakat::Assessment.new(Current.user, @assessment_date).call
+      next :changed if result.snapshot.history_requires_review?
+
       if result.record
-        Zakat::AssessmentRecord.find_or_create_by!(user: Current.user, due_on: result.record.fetch(:due_on)) do |record|
-          record.assign_attributes(result.record)
+        record = Zakat::AssessmentRecord.find_or_initialize_by(user: Current.user, due_on: result.record.fetch(:due_on))
+        if record.new_record?
+          record.update!(result.record)
+        elsif !Zakat::AssessmentRecord.authorized_for(Current.user, through: record.due_on).include?(record)
+          :inaccessible
+        elsif record.matches_calculation?(result.record)
+          true
+        else
+          :changed
         end
       end
     end
+    return head :not_found if saved == :inaccessible
+    if saved == :changed
+      flash.now[:alert] = t("zakat.configuration.assessment_changed")
+      load_snapshot
+      return render_dashboard(status: :conflict)
+    end
+
     return redirect_to(zakat_path(tab: "payments", valuation_date: @assessment_date), notice: t("zakat.configuration.assessment_saved"), status: :see_other) if saved
 
     flash.now[:alert] = t("zakat.configuration.assessment_unavailable")
@@ -120,8 +143,9 @@ class ZakatController < ApplicationController
   end
 
   private
-    def require_local_preview!
-      head :not_found unless Zakat::Snapshot.available?
+    def protect_financial_response
+      no_store
+      response.set_header("Referrer-Policy", "no-referrer")
     end
 
     def require_zakat_schema!
@@ -130,8 +154,8 @@ class ZakatController < ApplicationController
 
     def load_snapshot
       @assessment_date = assessment_date_param
-      @snapshot = snapshot_for_assessment
       @tab = params[:tab].presence_in(TABS) || "overview"
+      @snapshot = snapshot_for_assessment
       @asset = params[:asset].presence
       @query = params[:q].to_s.first(100)
       @asset_type = params[:type].presence_in(@snapshot.assets.pluck(:type).uniq)
@@ -145,7 +169,9 @@ class ZakatController < ApplicationController
       unavailable = -> { Zakat::Snapshot.new(currency: Current.family.primary_currency_code) }
       return unavailable.call if @invalid_assessment_date
 
-      snapshot = Zakat::Snapshot.for_viewer(Current.user, assessment_date: @assessment_date)
+      options = { assessment_date: @assessment_date }
+      options[:monthly] = true if @tab == "monthly"
+      snapshot = Zakat::Snapshot.for_viewer(Current.user, **options)
       return unavailable.call if @assessment_date && !snapshot.historical_assessments?
 
       snapshot
@@ -174,7 +200,7 @@ class ZakatController < ApplicationController
     def load_configuration
       @profile ||= Zakat::Profile.find_by(user: Current.user) || Zakat::Profile.new(currency: Current.family.primary_currency_code)
       @metal_quote ||= Zakat::MetalQuote.new(currency: @profile.currency, priced_on: Date.current)
-      @positions = Zakat::Position.accessible_to(Current.user).where(effective_on: ..Date.current)
+      @positions = Zakat::Position.accessible_to(Current.user).where(effective_on: ..(@assessment_date || Date.current))
         .order(:effective_on).index_by(&:account_id)
       @configurable_accounts = Current.user.accessible_accounts.includes(:accountable).index_by(&:id)
       @legacy_settings = Zakat::AccountSetting.accessible_to(Current.user).index_by(&:account_id)

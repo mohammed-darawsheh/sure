@@ -34,4 +34,9 @@ class PalestinianNisabTest < ActiveSupport::TestCase
 
     assert_equal({ status: :incomplete }, result)
   end
+
+  test "does not carry the latest published estimate into an unpublished year" do
+    assert_equal 7000, Zakat::PalestinianNisab.call(valuation_date: "2026-12-31")[:amount]
+    assert_equal({ status: :incomplete }, Zakat::PalestinianNisab.call(valuation_date: "2027-01-01"))
+  end
 end

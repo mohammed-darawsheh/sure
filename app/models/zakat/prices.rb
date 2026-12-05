@@ -1,9 +1,9 @@
 module Zakat
   class Prices
-    def initialize(user:, window:, currency:, account_currencies:)
+    def initialize(user:, window:, currency:, valuation_currencies:)
       @currency = currency
       @quotes = MetalQuote.where(user: user, priced_on: window).index_by { |quote| [ quote.metal, quote.priced_on ] }
-      currencies = (account_currencies + @quotes.values.map(&:currency)).uniq - [ currency ]
+      currencies = (valuation_currencies + @quotes.values.map(&:currency)).uniq - [ currency ]
       @rates = ExchangeRate.where(from_currency: currencies, to_currency: currency, date: window)
         .pluck(:from_currency, :date, :rate).to_h { |from, date, rate| [ [ from, date ], rate ] }
     end

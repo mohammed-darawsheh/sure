@@ -2,9 +2,12 @@ module Zakat
   class Assessment
     Result = Data.define(:snapshot, :record)
 
-    def initialize(viewer, date)
+    def initialize(viewer, date, monthly: false)
       @viewer, @date = viewer, date || Date.current
       @currency = viewer.family.primary_currency_code
+      @include_monthly = monthly
+      @warnings = Warnings.new
+      @verifications = {}
     end
 
     def call
@@ -19,7 +22,7 @@ module Zakat
     private
       def assess
         unless self.class.ready?
-          return result(:unavailable, warnings: [ { code: :zakat_schema_required } ])
+          return unavailable(:unavailable, :zakat_schema_required)
         end
 
         @accounts = @viewer.accessible_accounts.includes(:accountable).order(:name, :id).to_a
@@ -28,30 +31,106 @@ module Zakat
           .order(:effective_on).group_by(&:account_id)
         @saved = AssessmentRecord.authorized_for(@viewer, through: @date)
         return result(:empty) if @accounts.empty? && @saved.empty?
-        return result(:incomplete, assets: display_assets, warnings: [ { code: :missing_zakat_profile } ]) unless @profile
+        return unavailable(:incomplete, :missing_zakat_profile) unless @profile
 
         @currency = @profile.currency
         if @profile.history_from > @date
-          return result(:incomplete, assets: display_assets, warnings: [ { code: :missing_history } ])
+          return unavailable(:incomplete, :missing_history)
         end
 
-        last = @saved.reverse_each.find do |assessment|
-          assessment.due_on < @date && assessment.due_on >= @profile.history_from &&
-            assessment.currency == @currency && assessment.breakdown["policy"] == policy_snapshot
+        @history_from = @profile.history_from
+        unless [ @history_from, @date ].all? { |date| UmmAlQura.covers?(date) }
+          return unavailable(:incomplete, :unresolved_anniversary)
         end
-        @history_from = last&.due_on || @profile.history_from
-        @confirmed_start = last.present? || @profile.confirmed_start?
+
         load_evidence
+        anchor = verify_saved_assessments
+        @history_from = anchor&.due_on || @history_from
+        @confirmed_start = anchor.present? || @profile.confirmed_start?
         calculate
+      end
+
+      def unavailable(status, code)
+        @warnings.add(code)
+        result(status, assets: (@accounts ? display_assets : []))
+      end
+
+      def verify_saved_assessments
+        anchor = nil
+        chain_broken = false
+        @saved.each do |saved|
+          next if saved.due_on < @profile.history_from
+
+          verification = { verification: :unverifiable }
+          if !chain_broken && saved.rule_set_id == HanafiRules::ID && saved.currency == @currency &&
+              saved.breakdown["policy"] == policy_snapshot
+            verification = compare_saved(saved, anchor)
+          end
+          @verifications[saved.id] = verification
+          chain_broken = verification[:verification] != :saved
+          anchor = saved if !chain_broken && saved.due_on < @date
+        end
+        anchor
+      end
+
+      def compare_saved(saved, anchor)
+        comparison, warnings = with_isolated_warnings do
+          hawl = cycle(anchor&.due_on || @profile.history_from, saved.due_on, anchor.present? || @profile.confirmed_start?)
+          due_on = hawl[:completed_on]
+          @warnings.add(:missing_nisab, nil, saved.due_on) unless due_on || nisab(saved.due_on)[:amount]
+          if @warnings.status == :complete
+            if due_on
+              observation = day_at(due_on)
+              amount = Calculator.monetary_due(observation[:net], currency: @currency)
+              live = record_attributes(amount, hawl, observation, nisab(due_on))
+              if due_on == saved.due_on && saved.matches_calculation?(live)
+                { verification: :saved }
+              else
+                { verification: :stale, recalculated_amount: amount, recalculated_due_on: due_on }
+              end
+            else
+              { verification: :stale, recalculated_amount: 0,
+                prospective_due_on: (UmmAlQura.anniversary(hawl[:started_on]) if hawl[:started_on]) }
+            end
+          end
+        end
+        return comparison if comparison
+
+        { verification: :unverifiable, verification_warnings: warnings.list }
+      end
+
+      def with_isolated_warnings
+        previous = @warnings
+        @warnings = Warnings.new
+        @observed_date = nil
+        [ yield, @warnings ]
+      ensure
+        @warnings = previous
+        @observed_date = nil
+      end
+
+      def cycle(from, through, confirmed)
+        hawl = Calculator.monetary_hawl(history_from: from, valuation_date: through, confirmed_start: confirmed,
+          daily: method(:day_at), nisab_lookup: method(:nisab))
+        @warnings.add(hawl[:reason], nil, hawl[:date] || from) if hawl[:status] == :incomplete
+        hawl
+      end
+
+      def day_at(date)
+        return @observation if @observed_date == date
+
+        @observed_date = date
+        @observation = day(date)
       end
 
       def load_evidence
         window = @history_from..@date
-        @prices = Prices.new(user: @viewer, window: window, currency: @currency, account_currencies: @accounts.map(&:currency))
+        @materialization = FinancialData.sync_status_for(@viewer, @accounts.map(&:id), @date)
+        manual_currencies = @positions.values.flatten.filter_map { |position| position.facts["valuation_currency"].presence }
+        @prices = Prices.new(user: @viewer, window: window, currency: @currency,
+          valuation_currencies: @accounts.map(&:currency) + manual_currencies)
         @balances = Balance.joins(:account).where(account_id: @accounts.map(&:id), date: window)
           .where("balances.currency = accounts.currency").index_by { |row| [ row.account_id, row.date ] }
-        @issues = {}
-        @materialization = FinancialData.sync_status_for(@viewer, @accounts.map(&:id), @date)
         @unverified_cash_ids = Entry.joins(:account).where(account_id: @accounts.select { |account| account.accountable_type == "Depository" }.map(&:id))
           .where("entries.currency IS DISTINCT FROM accounts.currency OR entries.entryable_type = 'Trade'")
           .distinct.pluck(:account_id).to_set
@@ -59,48 +138,45 @@ module Zakat
       end
 
       def calculate
-        daily = {}
-        day_at = ->(date) { daily[date] ||= day(date) }
-        hawl = Calculator.monetary_hawl(
-          history_from: @history_from, valuation_date: @date, confirmed_start: @confirmed_start,
-          daily: day_at, nisab_lookup: ->(date) { nisab(date) }
-        )
-        current = day_at.call(@date)
-        if hawl[:status] == :incomplete
-          @issues[[ hawl[:reason], nil ]] ||= hawl[:date] || @history_from
-        end
-
-        threshold = nisab(@date)
-        @issues[[ :missing_nisab, nil ]] ||= @date unless threshold[:amount]
+        hawl = cycle(@history_from, @date, @confirmed_start)
         due_on = hawl[:completed_on]
-        due_day = daily[due_on]
-        status = if @issues.keys.any? { |code, _| code == :pending_sync }
-          :pending_sync
-        elsif @issues.any?
-          :incomplete
-        else
-          :complete
+        due_day = day_at(due_on) if due_on
+        amount = Calculator.monetary_due(due_day[:net], currency: @currency) if due_day && @warnings.status == :complete
+
+        # Check later balance evidence separately from the completed cycle.
+        if due_on && due_on < @date
+          ((due_on + 1.day)...@date).each { |date| day(date) }
         end
-        if status == :complete
-          amount = due_day ? Calculator.monetary_due(due_day[:net], currency: @currency) : 0
-        end
+        current = day_at(@date)
+        threshold = nisab(@date)
+        @warnings.add(:missing_nisab, nil, @date) unless threshold[:amount]
+        status = @warnings.status
+        amount = 0 if status == :complete && !due_day
         snapshot_inputs = {
-          assets: display_assets(current), warnings: warnings, zakat_due: amount,
+          assets: display_assets(current), zakat_due: amount,
+          monthly: (@include_monthly ? monthly_rows : []),
           nisab_groups: [ nisab_group(threshold, current[:net]) ],
           summary: { gross: (current[:gross] if current[:rows].values.any? { |row| !row[:amount].nil? && row[:status] != "deductible" }),
                      deductions: (current[:deductions] if current[:net] || current[:rows].values.any? { |row| !row[:amount].nil? && row[:status] == "deductible" }),
                      net: current[:net] },
-          lots: hawl_lots(hawl, due_day || current, status),
+          lots: hawl_lots(hawl, due_day || current, status == :complete || amount.present?),
           assessment_hawl: hawl,
           upcoming: (upcoming_estimate(hawl, current, threshold) if status == :complete),
           assessment_contributions: assessment_contributions(due_day || current)
         }
         record = record_attributes(amount, hawl, due_day, nisab(due_on)) if amount&.positive? && due_on
+        snapshot_inputs[:overlapping_saved_cycle] = overlapping_saved_cycle?(record) if record
         result(status, record: record, **snapshot_inputs)
       end
 
+      def overlapping_saved_cycle?(record)
+        AssessmentRecord.where(user: @viewer).where.not(due_on: record.fetch(:due_on))
+          .where("due_on > ? AND period_started_on < ?", record.fetch(:period_started_on), record.fetch(:due_on)).exists?
+      end
+
       def day(date)
-        @issues[[ :transfer_timing, nil ]] ||= @transfer_gap if @transfer_gap
+        uncertain_transfer = @transfer_gap && @transfer_gap <= date
+        @warnings.add(:transfer_timing, nil, @transfer_gap) if uncertain_transfer
         rows = @accounts.to_h do |account|
           position = position_on(account, date)
           classification, reason = HanafiRules.classify(account, position)
@@ -110,14 +186,14 @@ module Zakat
           when "deductible" then debt_amount(account, position, date)
           when "exempt" then 0
           end
-          @issues[[ reason, account.id ]] ||= date if amount.nil? && !@issues.keys.any? { |_, id| id == account.id }
+          @warnings.add(reason, account.id, date) if amount.nil? && !@warnings.for_account(account.id)
           [ account.id, { category: position&.category || HanafiRules.candidate_category(account),
                           status: classification, reason: reason, amount: amount, position: position } ]
         end
         values = rows.values
         gross = values.reject { |row| row[:status] == "deductible" }.sum(BigDecimal("0")) { |row| row[:amount] || 0 }
         debts = values.select { |row| row[:status] == "deductible" }.sum(BigDecimal("0")) { |row| row[:amount] || 0 }
-        { gross: gross, deductions: debts, net: ([ gross - debts, BigDecimal("0") ].max if !@transfer_gap && values.none? { |row| row[:amount].nil? }), rows: rows }
+        { gross: gross, deductions: debts, net: ([ gross - debts, BigDecimal("0") ].max if !uncertain_transfer && values.none? { |row| row[:amount].nil? }), rows: rows }
       end
 
       def asset_amount(account, position, date)
@@ -203,16 +279,15 @@ module Zakat
       end
 
       def position_on(account, date)
-        @positions.fetch(account.id, []).reverse_each.find { |position| position.effective_on <= date }
+        positions = @positions[account.id]
+        return unless positions
+
+        boundary = positions.bsearch_index { |position| position.effective_on > date } || positions.length
+        positions[boundary - 1] if boundary.positive?
       end
 
       def issue(code, account, date)
-        @issues[[ code, account.id ]] ||= date
-        nil
-      end
-
-      def warnings
-        @issues.map { |(code, account_id), date| { code: code, account_id: account_id, date: date } }
+        @warnings.add(code, account.id, date)
       end
 
       def nisab(date)
@@ -241,7 +316,7 @@ module Zakat
           value = @prices.convert(balance, account.currency, @date) if balance
           if amount.nil? && classified && !%w[unsupported conditional needs_review].include?(classification)
             classification = "needs_review"
-            reason = @issues.keys.find { |_, id| id == account.id }&.first || reason
+            reason = @warnings.for_account(account.id) || reason
           end
           {
             id: account.id, name: account.name, type: asset_type(account, category), icon: account.accountable&.class&.icon || "wallet",
@@ -264,8 +339,8 @@ module Zakat
           "Investment" => "investment", "Crypto" => "crypto" }.fetch(account.accountable_type, "other_asset")
       end
 
-      def hawl_lots(hawl, daily, status)
-        return [] unless status == :complete && hawl[:started_on]
+      def hawl_lots(hawl, daily, verified)
+        return [] unless verified && hawl[:started_on]
 
         daily[:rows].filter_map do |id, row|
           next unless row[:amount]&.positive? && row[:status] != "deductible"
@@ -330,17 +405,32 @@ module Zakat
         end
       end
 
+      def monthly_rows
+        UmmAlQura.recent_month_starts(@date, limit: 12).select { |date| date >= @profile.history_from }.map do |date|
+          values, warnings = with_isolated_warnings do
+            net = day_at(date)[:net]
+            threshold = nisab(date)[:amount]
+            @warnings.add(:missing_nisab, nil, date) unless threshold
+            [ net, threshold ]
+          end
+          net, threshold = values
+          amount = Calculator.monetary_due(net >= threshold ? net : 0, currency: @currency) if warnings.status == :complete && net && threshold
+          { date: date, net: net, nisab: threshold, amount: amount, warnings: warnings.list }
+        end
+      end
+
       def result(status, record: nil, **attributes)
         history = Array(@saved).map do |saved|
           { id: saved.id, date: saved.due_on, amount: saved.amount, currency: saved.currency, confirmed: true,
+            review_required: @profile && saved.due_on >= @profile.history_from && @verifications.dig(saved.id, :verification) != :saved,
             contributions: saved.breakdown.fetch("contributions", []).map do |contribution|
               contribution.symbolize_keys.merge(included: BigDecimal(contribution.fetch("included")), currency: saved.currency)
-            end }
+            end }.merge(@verifications.fetch(saved.id, { verification: :unverifiable }))
         end
         snapshot = Snapshot.new(
           currency: @currency, as_of: @date, status: status, historical_assessments: self.class.ready?,
           methodology: { name: "Hanafi", nisab_basis: (@profile && I18n.t("zakat.configuration.standards.#{@profile.nisab_standard}")), calendar: "Umm al-Qura" },
-          obligations: history, payments: recorded_payments, reviews: review_items(attributes.fetch(:assets, [])), **attributes
+          obligations: history, payments: recorded_payments, warnings: @warnings.list, reviews: review_items(attributes.fetch(:assets, [])), **attributes
         )
         Result.new(snapshot: snapshot, record: record)
       end

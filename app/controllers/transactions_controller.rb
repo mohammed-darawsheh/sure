@@ -177,10 +177,15 @@ class TransactionsController < ApplicationController
   end
 
   def update
-    rule_input = @entry.rule_input_snapshot
+    saved, sync_needed, notes_changed, rule_input = Entry.transaction do
+      @entry.lock!
+      rule_input = @entry.rule_input_snapshot
+      previous_freshness = @entry.balance_freshness_at
+      previous_updated_at = @entry.updated_at
+      next [ false ] unless @entry.update(permitted_entry_params)
 
-    if @entry.update(permitted_entry_params)
       sync_needed = @entry.saved_changes_affect_balances?
+      notes_changed = @entry.saved_change_to_notes?
       transaction = @entry.transaction
       transaction.record_category_usage!
 
@@ -196,10 +201,15 @@ class TransactionsController < ApplicationController
       @entry.lock_saved_attributes!
       @entry.mark_user_modified!
       @entry.transaction.lock_attr!(:tag_ids) if @entry.transaction.tags.any?
+      if !sync_needed && @entry.updated_at != previous_updated_at
+        @entry.record_balance_neutral_edit!(previous_freshness)
+      end
+      [ true, sync_needed, notes_changed, rule_input ]
+    end
+
+    if saved
       @entry.sync_account_later if sync_needed
       @entry.apply_immediate_rules_later(changed_from: rule_input)
-
-      notes_changed = @entry.saved_change_to_notes?
 
       # Reload to ensure fresh state for turbo stream rendering
       @entry.reload

@@ -60,6 +60,22 @@ class HawlTest < ActiveSupport::TestCase
     assert_equal({ status: :incomplete, reason: :unresolved_anniversary, date: start }, result)
   end
 
+  test "supports expanded calendar boundaries without extrapolating the next year" do
+    calendar = Zakat::UmmAlQura
+    first = Date.new(1999, 4, 17)
+    assert calendar.covers?(first)
+    assert_equal Date.new(2000, 4, 6), calendar.anniversary(first)
+    assert_nil calendar.anniversary(first - 1)
+    assert calendar.covers?(Date.new(2077, 11, 16))
+    assert_nil calendar.anniversary(Date.new(2077, 11, 16))
+    assert_not calendar.covers?(Date.new(2077, 11, 17))
+  end
+
+  test "unknown gross wealth cannot continue a Hawl despite a supplied net observation" do
+    result = Zakat::Hawl.call(started_on: @start, valuation_date: @start, balances: { @start => 7000 }, wealth_balances: {})
+    assert_equal :missing_or_invalid_balance, result[:reason]
+  end
+
   private
     def daily_balances(through, amount)
       (@start..through).to_h { |date| [ date, amount ] }

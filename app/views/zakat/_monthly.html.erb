@@ -1,0 +1,17 @@
+<%= render DS::Card.new(class: "gap-3") do %>
+  <h2 class="font-semibold text-primary"><%= t("zakat.tabs.monthly") %></h2>
+  <p class="text-sm text-secondary"><%= t("zakat.monthly.description") %></p>
+  <% if @snapshot.monthly.empty? %>
+    <p class="text-sm text-secondary"><%= t("zakat.monthly.no_rows") %></p>
+  <% else %>
+    <%= render DS::Table.new(rows: @snapshot.monthly, label: t("zakat.tabs.monthly")) do |table| %>
+      <% table.with_column(t("zakat.labels.date")) { |row| zakat_date(row[:date]) } %>
+      <% table.with_column(t("zakat.overview.net"), numeric: true, class: "privacy-sensitive") { |row| zakat_money(row[:net]) } %>
+      <% table.with_column(t("zakat.nisab.threshold"), numeric: true, class: "privacy-sensitive") { |row| zakat_money(row[:nisab]) } %>
+      <% table.with_column(t("zakat.monthly.estimate"), numeric: true, class: "privacy-sensitive") { |row| zakat_money(row[:amount]) } %>
+      <% table.with_column(t("zakat.warnings.title")) do |row| %>
+        <%= safe_join(row[:warnings].map { |warning| zakat_warning_text(warning) }.uniq, " · ") %>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>

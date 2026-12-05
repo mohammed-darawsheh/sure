@@ -28,6 +28,9 @@
           <div class="flex flex-wrap items-center justify-end gap-2">
             <span class="text-sm text-primary privacy-sensitive"><%= zakat_money(@snapshot.outstanding(obligation), currency: obligation[:currency] || @snapshot.currency) %></span>
             <%= zakat_status_pill(zakat_obligation_status(obligation)) %>
+            <% if obligation[:verification] %>
+              <%= render DS::Pill.new(label: t("zakat.payments.verification.#{obligation[:verification]}"), tone: obligation[:verification] == :saved ? :gray : :amber) %>
+            <% end %>
             <%= disclosure_chevron %>
           </div>
         <% end %>
@@ -37,6 +40,23 @@
             [t("zakat.labels.paid"), zakat_money(@snapshot.paid_for(obligation), currency: obligation[:currency] || @snapshot.currency)],
             [t("zakat.labels.outstanding"), zakat_money(@snapshot.outstanding(obligation), currency: obligation[:currency] || @snapshot.currency)]
           ], layout: "@xl:grid-cols-3" %>
+          <% if obligation[:recalculated_amount] %>
+            <p class="text-sm text-primary privacy-sensitive">
+              <%= t("zakat.payments.changed_result",
+                    saved: zakat_money(obligation[:amount], currency: obligation[:currency]),
+                    current: zakat_money(obligation[:recalculated_amount], currency: @snapshot.currency)) %>
+            </p>
+            <% if obligation[:recalculated_due_on] && obligation[:recalculated_due_on] != obligation[:date] %>
+              <p class="text-sm text-secondary"><%= t("zakat.payments.changed_date", date: zakat_date(obligation[:recalculated_due_on])) %></p>
+            <% elsif obligation[:prospective_due_on] %>
+              <p class="text-sm text-secondary"><%= t("zakat.payments.prospective_date", date: zakat_date(obligation[:prospective_due_on])) %></p>
+            <% end %>
+          <% elsif obligation[:verification] == :unverifiable %>
+            <p class="text-sm text-secondary"><%= t("zakat.payments.unverifiable_result") %></p>
+            <% Array(obligation[:verification_warnings]).each do |warning| %>
+              <p class="text-sm text-secondary"><%= zakat_warning_text(warning) %></p>
+            <% end %>
+          <% end %>
           <% contributions = zakat_contributions(obligation) %>
           <% if contributions.any? %>
             <ul class="divide-y [&>*]:border-primary"><%= render "contributions", contributions: contributions %></ul>

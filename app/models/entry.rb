@@ -471,7 +471,7 @@ class Entry < ApplicationRecord
   # import and reconciliation bookkeeping. Any other column counts, so a
   # column rules start reading later can't be missed.
   RULE_INPUT_IGNORED_COLUMNS = %w[
-    updated_at locked_attributes user_modified
+    updated_at locked_attributes user_modified balance_neutral_edited_at balance_neutral_previous_at
     import_locked reconciled_at reconciled_by_statement_id
   ].freeze
 
@@ -513,7 +513,12 @@ class Entry < ApplicationRecord
   def sync_account_later
     sync_start_date = [ @earliest_saved_date, date_previously_was, date ].compact.min unless destroyed?
     @earliest_saved_date = nil
-    account.sync_later(window_start_date: sync_start_date)
+    sync = account.sync_later(window_start_date: sync_start_date)
+    if sync&.syncing?
+      # The running worker may already have built its balance inputs.
+      flagged = sync.with_lock { sync.syncing? && sync.update!(full_resync_requested: true) }
+      account.sync_later unless flagged
+    end
 
     # No scheduled? gate here: schedule_for judges "future" in the family's
     # time zone, and the app-zone check would skip entries that are still
@@ -528,6 +533,15 @@ class Entry < ApplicationRecord
 
     descriptive = entryable.is_a?(Transaction) ? DESCRIPTIVE_TRANSACTION_ATTRIBUTES : %w[updated_at]
     (entryable.saved_changes.keys - descriptive).any?
+  end
+
+  def balance_freshness_at
+    updated_at == balance_neutral_edited_at ? balance_neutral_previous_at : updated_at
+  end
+
+  # A later write outside the locked descriptive edit uses its own updated_at.
+  def record_balance_neutral_edit!(previous_at)
+    update_columns(balance_neutral_edited_at: updated_at, balance_neutral_previous_at: previous_at)
   end
 
   def entryable_name_short

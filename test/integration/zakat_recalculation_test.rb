@@ -17,6 +17,11 @@ class ZakatRecalculationTest < ActionDispatch::IntegrationTest
       balance: 100, accountable_type: "Depository"
     }, opening_balance_date: @opening)
     @setting = @user.zakat_account_settings.create!(account: @account, included: true, category: "cash")
+    Zakat::Profile.create!(user: @user, currency: "USD", nisab_standard: "gold", history_from: @opening, confirmed_start: true)
+    Zakat::Position.create!(user: @user, account: @account, category: "cash", ownership_fraction: 1, effective_on: @opening)
+    [ @opening, @today ].each do |date|
+      Zakat::MetalQuote.create!(user: @user, metal: "gold", priced_on: date, currency: "USD", price_per_gram: 1, source: "Synthetic test quote")
+    end
     # A real current-day expense keeps today within the materialized range.
     expense("Today's expense", @today, "1")
     finish_sync
@@ -95,6 +100,33 @@ class ZakatRecalculationTest < ActionDispatch::IntegrationTest
     assert_points(@opening => 100, day => 100, @today => 99)
   end
 
+  test "same-day transfers conserve owned cash and cross-date transfers require review" do
+    savings = Account.create_and_sync({
+      family: @family, owner: @user, name: "Transfer destination", currency: "USD",
+      balance: 25, accountable_type: "Depository"
+    }, opening_balance_date: @opening)
+    Zakat::Position.create!(user: @user, account: savings, category: "cash", ownership_fraction: 1, effective_on: @opening)
+    outflow = expense("Transfer out", @today, "10")
+    inflow = savings.entries.create!(name: "Transfer in", amount: -10, currency: "USD", date: @today, entryable: Transaction.new)
+    inflow.sync_account_later
+    Transfer.create!(outflow_transaction: outflow.transaction, inflow_transaction: inflow.transaction, status: "confirmed")
+    finish_sync
+
+    assert_equal 89, @account.balances.find_by!(date: @today, currency: "USD").end_cash_balance
+    assert_equal 35, savings.balances.find_by!(date: @today, currency: "USD").end_cash_balance
+    snapshot = Zakat::Snapshot.for_viewer(@user, assessment_date: @today)
+    assert_equal :complete, snapshot.status, snapshot.warnings.inspect
+    assert_equal 124, snapshot.summary[:net]
+
+    patch transaction_path(inflow), params: { entry: { date: @today - 1.day } }
+    assert_response :redirect
+    perform_enqueued_jobs(only: SyncJob)
+    snapshot = Zakat::Snapshot.for_viewer(@user, assessment_date: @today)
+    assert_equal :incomplete, snapshot.status
+    assert_includes snapshot.warnings.pluck(:code), :transfer_timing
+    assert_nil snapshot.headline_amount
+  end
+
   test "failed and stale runs withhold the old history until a successful rebuild" do
     expense("Unprocessed expense", @opening + 1.day, "8")
     run = @account.syncs.ordered.first
@@ -111,6 +143,32 @@ class ZakatRecalculationTest < ActionDispatch::IntegrationTest
     @account.sync_later
     finish_sync
     assert_points(@opening => 100, @today => 91)
+  end
+
+  test "note-only and no-op edits preserve freshness without hiding a subsequent financial edit" do
+    entry = expense("Expense with notes", @opening + 1.day, "8")
+    finish_sync
+    assert_points(@today => 91)
+
+    travel 2.seconds do
+      assert_no_difference(-> { @account.syncs.count }) do
+        patch transaction_path(entry), params: { entry: { notes: "Receipt filed" } }
+        assert_response :redirect
+        patch transaction_path(entry), params: { entry: { notes: "Receipt filed" } }
+        assert_response :redirect
+      end
+      assert_equal "Receipt filed", entry.reload.notes
+      assert_points(@today => 91)
+    end
+
+    travel 4.seconds do
+      entry.update!(amount: 9)
+      error = assert_raises(Zakat::FinancialData::Unavailable) { payload }
+      assert_equal :unverified_sync, error.reason
+      entry.sync_account_later
+      finish_sync
+      assert_points(@today => 90)
+    end
   end
 
   test "deletion after a worker materializes requires a later full rebuild" do
@@ -137,6 +195,26 @@ class ZakatRecalculationTest < ActionDispatch::IntegrationTest
     assert_points(@opening => 100, @today => 99)
   end
 
+  test "editing after a worker materializes requests a successor rebuild" do
+    entry = expense("Expense during sync", @opening + 1.day, "8")
+    finish_sync
+    running = @account.sync_later
+    running.start!
+    @account.perform_sync(running)
+
+    patch transaction_path(entry), params: { entry: { amount: "12" } }
+    assert_response :redirect
+    assert_predicate running.reload, :full_resync_requested?
+    running.finalize_if_all_children_finalized
+
+    successor = @account.syncs.ordered.first!
+    assert_not_equal running.id, successor.id
+    assert_predicate successor, :pending?
+    assert_nil successor.window_start_date
+    finish_sync
+    assert_points(@opening => 100, @today => 87)
+  end
+
   test "bulk deletion reuses a pending full rebuild and counts both deletions once" do
     first = expense("Bulk expense one", @opening + 1.day, "3")
     second = expense("Bulk expense two", @opening + 2.days, "4")
@@ -151,7 +229,7 @@ class ZakatRecalculationTest < ActionDispatch::IntegrationTest
   end
 
   test "settings edits change selection and ownership without changing cash or exposing the account" do
-    [@user, users(:family_member)].each { |user| user.update!(preferences: user.preferences.merge("preview_features_enabled" => true)) }
+    [ @user, users(:family_member) ].each { |user| user.update!(preferences: user.preferences.merge("preview_features_enabled" => true)) }
     patch zakat_path, params: { zakat_account_setting: { account_id: @account.id, ownership_fraction: "0.25" } }
     assert_response :see_other
     assert_equal "0.25", payload[:accounts].sole[:ownership_fraction]
@@ -215,5 +293,8 @@ class ZakatRecalculationTest < ActionDispatch::IntegrationTest
       actual = observations(input)
       expected.each { |date, amount| assert_equal amount, actual.fetch(date), date.iso8601 }
       assert_equal expected.fetch(@today), @account.reload.balance
+      snapshot = Zakat::Snapshot.for_viewer(@user, assessment_date: @today)
+      assert_equal :complete, snapshot.status, snapshot.warnings.inspect
+      assert_equal expected.fetch(@today), snapshot.summary.fetch(:net)
     end
 end

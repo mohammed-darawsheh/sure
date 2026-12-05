@@ -9,7 +9,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "renders each tab without presenting missing results as zero" do
-    %w[overview assets hawl review payments].each do |tab|
+    %w[overview assets hawl review monthly payments].each do |tab|
       get zakat_path(tab: tab)
 
       assert_response :success
@@ -25,6 +25,24 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
 
     [ zakat_path, payment_zakat_path ].each do |path|
       get path
+      assert_redirected_to root_path
+    end
+  end
+
+  test "production uses the signed-in user's preview preference for navigation and access" do
+    Rails.env.stubs(:local?).returns(false)
+
+    get zakat_path
+    assert_response :success
+    assert_select "a[href=?]", zakat_path, text: /Zakat/
+    assert_includes response.headers.fetch("Cache-Control"), "no-store"
+    assert_equal "no-referrer", response.headers["Referrer-Policy"]
+
+    @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false))
+    get zakat_path
+    assert_redirected_to root_path
+    assert_no_difference("Zakat::Profile.count") do
+      patch save_profile_zakat_path, params: { zakat_profile: { currency: "JOD" } }
       assert_redirected_to root_path
     end
   end
