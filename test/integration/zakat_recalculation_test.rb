@@ -10,13 +10,15 @@ class ZakatRecalculationTest < ActionDispatch::IntegrationTest
     @family.start_trial_subscription!
     @user.update!(family: @family)
     sign_in @user
-    @today = Time.current.in_time_zone(@family.resolved_time_zone).to_date
+    @today = Date.current
     @opening = @today - 5.days
     @account = Account.create_and_sync({
       family: @family, owner: @user, name: "Cash history", currency: "USD",
       balance: 100, accountable_type: "Depository"
     }, opening_balance_date: @opening)
-    @setting = @user.zakat_account_settings.create!(account: @account, included: true, category: "cash")
+    @profile = Zakat::Profile.create!(user: @user, currency: "USD", history_from: @opening, confirmed_start: true)
+    Zakat::MetalQuote.create!(user: @user, currency: "USD", metal: "gold", priced_on: @opening, price_per_gram: 1, source: "Test quote")
+    Zakat::Position.create!(user: @user, account: @account, effective_on: @opening, category: "cash", ownership_fraction: 1)
     # A real current-day expense keeps today within the materialized range.
     expense("Today's expense", @today, "1")
     finish_sync
@@ -44,10 +46,10 @@ class ZakatRecalculationTest < ActionDispatch::IntegrationTest
     assert_response :redirect
     finish_sync
     assert_points(early => 100, later => 80, @today => 79)
-    incremental = payload
+    incremental = snapshot.summary
     @account.sync_later
     finish_sync
-    assert_equal incremental, payload
+    assert_equal incremental, snapshot.summary
 
     delete transaction_path(entry)
     assert_response :redirect
@@ -72,9 +74,9 @@ class ZakatRecalculationTest < ActionDispatch::IntegrationTest
     [ [ day, "1.25" ], [ @today, "1.5" ] ].each do |date, rate|
       ExchangeRate.find_or_initialize_by(from_currency: "USD", to_currency: "CAD", date: date).update!(rate: rate)
     end
-    converted = observations(payload(currency: "CAD"))
-    assert_equal BigDecimal("162.5"), converted.fetch(day)
-    assert_equal BigDecimal("193.5"), converted.fetch(@today)
+    @profile.update!(currency: "CAD")
+    assert_equal BigDecimal("162.5"), snapshot(day).assets.sole[:eligible]
+    assert_equal BigDecimal("193.5"), snapshot.assets.sole[:eligible]
   end
 
   test "publishing and reverting a historical transaction import rebuild the family's selected account" do
@@ -95,18 +97,16 @@ class ZakatRecalculationTest < ActionDispatch::IntegrationTest
     assert_points(@opening => 100, day => 100, @today => 99)
   end
 
-  test "failed and stale runs withhold the old history until a successful rebuild" do
+  test "failed and stale runs disclose potentially outdated balances until rebuilt" do
     expense("Unprocessed expense", @opening + 1.day, "8")
     run = @account.syncs.ordered.first
     run.start!
     run.fail!
-    error = assert_raises(Zakat::FinancialData::Unavailable) { payload }
-    assert_equal :unverified_sync, error.reason
+    assert_includes snapshot.warnings.pluck(:code), :balances_may_be_outdated
 
     retry_run = @account.sync_later
     retry_run.mark_stale!
-    error = assert_raises(Zakat::FinancialData::Unavailable) { payload }
-    assert_equal :unverified_sync, error.reason
+    assert_includes snapshot.warnings.pluck(:code), :balances_may_be_outdated
 
     @account.sync_later
     finish_sync
@@ -150,17 +150,13 @@ class ZakatRecalculationTest < ActionDispatch::IntegrationTest
     assert_points(@opening => 100, @today => 99)
   end
 
-  test "settings edits change selection and ownership without changing cash or exposing the account" do
-    [@user, users(:family_member)].each { |user| user.update!(preferences: user.preferences.merge("preview_features_enabled" => true)) }
-    patch zakat_path, params: { zakat_account_setting: { account_id: @account.id, ownership_fraction: "0.25" } }
+  test "ownership edits change the live result without exposing account history" do
+    @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => true))
+    patch save_position_zakat_path, params: { zakat_position: { account_id: @account.id, category: "cash", effective_on: @opening, ownership_fraction: "0.25" } }
     assert_response :see_other
-    assert_equal "0.25", payload[:accounts].sole[:ownership_fraction]
-    assert_points(@today => 99)
-    assert_empty payload(user: users(:family_member))[:accounts]
-
-    patch zakat_path, params: { zakat_account_setting: { account_id: @account.id, included: false } }
-    assert_response :see_other
-    assert_empty payload[:accounts]
+    assert_equal BigDecimal("24.75"), snapshot.assets.sole[:eligible]
+    assert_equal 99, @account.reload.balance
+    assert_not_includes Zakat::Assessment.new(users(:family_member), @today).call.snapshot.assets.pluck(:id), @account.id
   end
 
   private
@@ -185,8 +181,7 @@ class ZakatRecalculationTest < ActionDispatch::IntegrationTest
     end
 
     def finish_sync
-      error = assert_raises(Zakat::FinancialData::Unavailable) { payload }
-      assert_equal :pending_sync, error.reason
+      assert_equal :pending_sync, snapshot.status
       # A family job enqueues its account child while executing. Drain both
       # generations using the real sync jobs.
       perform_enqueued_jobs(only: SyncJob)
@@ -195,25 +190,16 @@ class ZakatRecalculationTest < ActionDispatch::IntegrationTest
       assert_predicate latest, :completed?, latest.error
     end
 
-    def payload(user: @user, currency: "USD")
-      Zakat::FinancialData.call(user: user, history_from: @opening, valuation_date: @today,
-        currency: currency, rule_set_id: "integration_cash")
-    end
-
-    def observations(input)
-      account = input.fetch(:accounts).sole
-      assert_equal @account.id, account.fetch(:account_id)
-      values = account.fetch(:valuations)
-      dates = values.pluck(:date)
-      assert_equal dates.uniq.sort, dates
-      values.to_h { |row| [ Date.iso8601(row.fetch(:date)), BigDecimal(row.fetch(:amount)) ] }
+    def snapshot(date = @today)
+      Zakat::Assessment.new(@user, date).call.snapshot
     end
 
     def assert_points(expected)
-      input = payload
-      assert_empty input.fetch(:data_issues)
-      actual = observations(input)
-      expected.each { |date, amount| assert_equal amount, actual.fetch(date), date.iso8601 }
+      expected.each do |date, amount|
+        result = snapshot(date)
+        assert_includes %i[complete estimated], result.status, result.warnings.inspect
+        assert_equal amount, result.assets.sole[:eligible], date.iso8601
+      end
       assert_equal expected.fetch(@today), @account.reload.balance
     end
 end

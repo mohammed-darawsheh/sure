@@ -31,6 +31,9 @@
           <% if group[:priced_at] %>
             <div><dt><%= t("zakat.nisab.price_date") %></dt><dd><%= zakat_date(group[:priced_at]) %></dd></div>
           <% end %>
+          <% if group[:age] %>
+            <div><%= t("zakat.years.price_age", days: group[:age]) %></div>
+          <% end %>
           <% if group[:source].present? %>
             <div><dt><%= t("zakat.nisab.source") %></dt><dd><%= group[:source] %></dd></div>
           <% end %>

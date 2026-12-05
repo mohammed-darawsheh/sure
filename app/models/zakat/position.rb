@@ -2,13 +2,13 @@ module Zakat
   class Position < ApplicationRecord
     self.table_name = "zakat_positions"
 
-    CATEGORIES = %w[cash metals property vehicle personal debt inventory unsupported].freeze
+    CATEGORIES = %w[cash metals property vehicle personal debt inventory investment crypto unsupported].freeze
     PURPOSES = %w[personal rental operations resale agricultural mixed].freeze
     FACT_FIELDS = %i[original_purpose current_purpose metal weight unit purity karat confirmed_value valuation_currency
-                     ineligible_cash debt_principal policy same_asset_not_counted verified_balance unrestricted].freeze
-    AMOUNT_FIELDS = %w[weight purity karat confirmed_value ineligible_cash debt_principal].freeze
+                     ineligible_cash debt_principal policy holding_purpose zakatable_ratio same_asset_not_counted verified_balance unrestricted].freeze
+    AMOUNT_FIELDS = %w[weight purity karat confirmed_value ineligible_cash debt_principal zakatable_ratio].freeze
     ACCOUNT_TYPES = {
-      "cash" => %w[Depository], "metals" => %w[Investment OtherAsset],
+      "investment" => %w[Investment], "crypto" => %w[Crypto], "cash" => %w[Depository], "metals" => %w[Investment OtherAsset],
       "property" => %w[Property], "vehicle" => %w[Vehicle], "personal" => %w[OtherAsset],
       "debt" => %w[Loan CreditCard OtherLiability], "inventory" => %w[OtherAsset], "unsupported" => %w[OtherAsset]
     }.freeze
@@ -34,10 +34,11 @@ module Zakat
         next unless facts[key].present?
 
         amount = decimal(key)
+        errors.add(:facts, :invalid) if key == "zakatable_ratio" && amount && amount > 1
         limit = { "purity" => 1, "karat" => 24 }[key]
         errors.add(:facts, :invalid) unless amount && amount >= 0 && (!limit || (amount.positive? && amount <= limit))
       end
-      { "original_purpose" => PURPOSES, "current_purpose" => PURPOSES, "metal" => %w[gold silver],
+      { "holding_purpose" => %w[trade long_term unknown], "original_purpose" => PURPOSES, "current_purpose" => PURPOSES, "metal" => %w[gold silver],
         "unit" => %w[g kg], "policy" => Profile::DEBT_POLICIES }.each do |key, options|
         errors.add(:facts, :invalid) if facts[key].present? && !options.include?(facts[key])
       end
@@ -61,7 +62,7 @@ module Zakat
 
         errors.add(:account, :invalid) unless user.accessible_accounts.exists?(id: account.id)
         errors.add(:category, :invalid) unless ACCOUNT_TYPES.fetch(category, []).include?(account.accountable_type)
-        if account.accountable_type == "Investment" && account.accountable&.subtype != "gold"
+        if category == "metals" && account.accountable_type == "Investment" && account.accountable&.subtype != "gold"
           errors.add(:category, :invalid)
         end
       end

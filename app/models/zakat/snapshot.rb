@@ -2,11 +2,11 @@ module Zakat
   class Snapshot
     attr_reader :currency, :assets, :nisab_groups, :lots, :reviews, :obligations,
                 :payments, :nisab_history, :as_of, :status, :warnings, :methodology,
-                :zakat_due, :summary, :assessment_hawl, :assessment_contributions, :upcoming
+                :zakat_due, :summary, :assessment_hawl, :assessment_contributions, :upcoming, :completed_years, :monthly
 
     def initialize(currency:, assets: [], nisab_groups: [], lots: [], reviews: [],
                    obligations: [], payments: nil, nisab_history: [], as_of: nil, status: :unavailable,
-                   warnings: [], methodology: {}, zakat_due: nil, historical_assessments: false, summary: {}, assessment_hawl: {}, assessment_contributions: [], upcoming: nil)
+                   warnings: [], methodology: {}, zakat_due: nil, historical_assessments: false, summary: {}, assessment_hawl: {}, assessment_contributions: [], upcoming: nil, completed_years: [], monthly: [])
       @currency = currency
       @assets = assets
       @nisab_groups = nisab_groups
@@ -21,6 +21,7 @@ module Zakat
       @summary = summary
       @assessment_hawl = assessment_hawl
       @assessment_contributions = assessment_contributions
+      @completed_years, @monthly = completed_years, monthly
       @upcoming = upcoming
       @historical_assessments = historical_assessments
       @obligations = obligations.select { |obligation| confirmed_obligation?(obligation) }
@@ -29,7 +30,7 @@ module Zakat
     end
 
     def self.available?
-      Rails.env.local?
+      true
     end
 
     def self.for_viewer(viewer, assessment_date:)
@@ -55,7 +56,7 @@ module Zakat
 
     def outstanding(obligation)
       paid = paid_for(obligation)
-      obligation[:amount] - paid if obligation[:amount] && paid
+      [ obligation[:amount] - paid, 0 ].max if obligation[:amount] && paid
     end
 
     def identified_total
@@ -71,6 +72,8 @@ module Zakat
     end
 
     def headline_amount
+      return if status == :pending_sync
+
       if currency_obligations.any?
         outstanding_total || identified_total
       elsif status.in?([ :complete, :estimated ])
@@ -105,7 +108,7 @@ module Zakat
       end
 
       def currency_obligations
-        obligations.select { |obligation| obligation[:currency].nil? || obligation[:currency] == currency }
+        obligations.reject { |obligation| obligation[:superseded] }.select { |obligation| obligation[:currency].nil? || obligation[:currency] == currency }
       end
 
       def sum_known_amounts(amounts)

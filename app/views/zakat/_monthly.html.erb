@@ -1,0 +1,15 @@
+<%= render DS::Card.new(class: "gap-3") do %>
+  <h2 class="font-semibold text-primary"><%= t("zakat.tabs.monthly") %></h2>
+  <% if @snapshot.upcoming %>
+    <%= render "stat_grid", stats: [
+      [t("zakat.overview.upcoming"), zakat_money(@snapshot.upcoming[:amount])],
+      [t("zakat.years.set_aside"), zakat_money(@snapshot.upcoming[:monthly])]
+    ], layout: "@lg:grid-cols-2" %>
+  <% end %>
+  <%= render DS::Table.new(rows: @snapshot.monthly, label: t("zakat.tabs.monthly")) do |table| %>
+    <% table.with_column(t("zakat.labels.date")) { |row| [Zakat::UmmAlQura.format(row[:date]), zakat_date(row[:date])].join(" · ") } %>
+    <% table.with_column(t("zakat.years.net"), numeric: true) { |row| zakat_money(row[:net]) } %>
+    <% table.with_column(t("zakat.years.nisab"), numeric: true) { |row| zakat_money(row[:nisab]) } %>
+    <% table.with_column(t("zakat.years.monthly"), numeric: true) { |row| zakat_money(row[:amount]) } %>
+  <% end %>
+<% end %>

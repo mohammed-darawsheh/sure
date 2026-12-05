@@ -504,6 +504,7 @@ Rails.application.routes.draw do
     patch :save_position
     patch :save_quote
     post :save_assessment
+    post :recalculate_assessment
     post :record_payment
   end
 

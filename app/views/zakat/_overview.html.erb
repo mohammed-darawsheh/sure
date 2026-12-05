@@ -4,7 +4,7 @@
 <% contributions = @snapshot.obligations.flat_map { |obligation| zakat_contributions(obligation) } %>
 <% contributions += zakat_contributions(contributions: @snapshot.assessment_contributions) unless current_saved %>
 <% can_preview_payment = @snapshot.outstanding_total&.positive? && !Current.user.guest? %>
-<% new_assessment = @snapshot.status == :complete && @snapshot.zakat_due&.positive? && current_due_on && !current_saved %>
+<% new_assessment = %i[complete estimated].include?(@snapshot.status) && @snapshot.zakat_due&.positive? && current_due_on && !current_saved %>
 <% can_save_assessment = new_assessment && !Current.user.guest? %>
 
 <%= render DS::Card.new(class: "gap-4") do %>
@@ -18,6 +18,7 @@
         <p class="mt-2 max-w-prose text-sm text-secondary"><%= t("zakat.overview.estimate_note") %></p>
       <% end %>
     </div>
+    <%= render DS::Pill.new(label: t("zakat.assessment_states.#{@snapshot.status}"), tone: :gray) if %i[complete estimated incomplete pending_sync empty unavailable].include?(@snapshot.status) %>
     <% if @snapshot.methodology[:name].present? %>
       <%= render DS::Pill.new(label: @snapshot.methodology[:name], tone: :gray) %>
     <% end %>
@@ -45,6 +46,27 @@
         <%= render DS::Link.new(text: t("zakat.overview.calculation_details"), variant: :secondary, href: zakat_tab_path(anchor: "zakat-breakdown")) %>
       <% end %>
     </div>
+  <% end %>
+<% end %>
+
+<% @snapshot.completed_years.each do |year| %>
+  <%= render DS::Disclosure.new(title: zakat_date(year[:due_on]), align: :left) do %>
+    <p class="text-sm text-primary"><%= t("zakat.years.calculation", start: [zakat_date(year[:period_started_on]), Zakat::UmmAlQura.format(year[:period_started_on])].join(" · "), due: [zakat_date(year[:due_on]), Zakat::UmmAlQura.format(year[:due_on])].join(" · "), base: zakat_money(year[:breakdown][:base]), amount: zakat_money(year[:amount])) %></p>
+    <p class="text-sm text-secondary"><%= t("zakat.years.price", price: zakat_money(year[:breakdown][:price], currency: year[:breakdown][:price_currency]), source: year[:breakdown][:nisab_source], date: zakat_date(year[:breakdown][:priced_at])) %></p>
+    <p class="text-sm text-secondary"><%= t("zakat.years.start_reasons.#{year[:breakdown][:start_reason]}") %> · <%= t("zakat.years.rounding") %></p>
+    <%= render DS::Table.new(rows: year[:breakdown][:rows], label: t("zakat.overview.breakdown")) do |table| %>
+      <% table.with_column(t("zakat.tabs.assets")) { |row| zakat_asset_name(row[:id]) } %>
+      <% table.with_column(t("zakat.years.ownership"), numeric: true) { |row| number_to_percentage(row[:ownership] * 100, strip_insignificant_zeros: true) if row[:ownership] } %>
+      <% table.with_column(t("zakat.years.treatment")) { |row| [row[:rule], t("zakat.rules.#{row[:reason]}", default: t("zakat.warnings.codes.#{row[:reason]}", default: t("zakat.warnings.other")))].join(" · ") } %>
+      <% table.with_column(t("zakat.payments.amount"), numeric: true) { |row| zakat_money(row[:amount]) } %>
+    <% end %>
+    <%= render "stat_grid", stats: [[t("zakat.overview.deductions"), zakat_money(year[:breakdown][:deductions])], [t("zakat.years.prior"), zakat_money(year[:breakdown][:prior_zakat])]], layout: "@lg:grid-cols-2" %>
+    <%= render DS::Link.new(text: t("zakat.guide.title"), href: zakat_tab_path(panel: "guide"), variant: :ghost) %>
+    <% if year[:due_on] != current_due_on && !Current.user.guest? && @snapshot.obligations.none? { |row| row[:date] == year[:due_on] && !row[:superseded] } %>
+      <%= form_with url: save_assessment_zakat_path(valuation_date: year[:due_on]), method: :post do %>
+        <%= render DS::Button.new(text: t("zakat.configuration.save_assessment"), type: :submit, variant: :secondary) %>
+      <% end %>
+    <% end %>
   <% end %>
 <% end %>
 

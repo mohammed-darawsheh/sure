@@ -5,7 +5,7 @@ class ZakatBackendControllerTest < ActionDispatch::IntegrationTest
   setup do
     @user = users(:family_member)
     @account = accounts(:depository)
-    [@user, users(:empty)].each do |user|
+    [ @user, users(:empty) ].each do |user|
       user.update!(preferences: user.preferences.merge("preview_features_enabled" => true))
     end
     @original_paths = ZakatController.view_paths
@@ -55,7 +55,7 @@ class ZakatBackendControllerTest < ActionDispatch::IntegrationTest
 
   test "validation errors render the dashboard without saving or calculating" do
     sign_in @user
-    Zakat::FinancialData.expects(:call).never
+    Zakat::Assessment.expects(:new).never
     [ { ownership_fraction: "oops" }, { category: "other" } ].each do |invalid|
       assert_no_difference("Zakat::AccountSetting.count") { update_setting(**invalid) }
       assert_response :unprocessable_entity

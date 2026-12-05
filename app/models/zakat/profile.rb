@@ -2,9 +2,13 @@ module Zakat
   class Profile < ApplicationRecord
     self.table_name = "zakat_profiles"
 
-    NISAB_STANDARDS = %w[palestinian gold silver].freeze
-    DEBT_POLICIES = %w[currently_due next_lunar_year].freeze
+    NISAB_STANDARDS = %w[gold].freeze
+    DEBT_POLICIES = %w[full_balance next_lunar_year].freeze
     METAL_POLICIES = %w[confirmed_value pure_content].freeze
+
+    attribute :nisab_standard, :string, default: "gold"
+    attribute :debt_policy, :string, default: "next_lunar_year"
+    attribute :metal_policy, :string, default: "pure_content"
 
     belongs_to :user
     validates :user_id, uniqueness: true
@@ -13,6 +17,5 @@ module Zakat
     validates :debt_policy, inclusion: { in: DEBT_POLICIES }, allow_nil: true
     validates :metal_policy, inclusion: { in: METAL_POLICIES }, allow_nil: true
     validates :currency, inclusion: { in: ->(_) { Money::Currency.as_options.map(&:iso_code) } }
-    validates :currency, inclusion: { in: %w[JOD] }, if: -> { nisab_standard == "palestinian" }
   end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3196,8 +3196,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
     t.jsonb "breakdown", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["user_id", "due_on"], name: "index_zakat_assessments_on_user_id_and_due_on", unique: true
-    t.check_constraint "amount > 0::numeric", name: "zakat_assessment_amount_positive"
+    t.string "inputs_digest"
+    t.datetime "superseded_at"
+    t.uuid "superseded_by_id"
+    t.index ["superseded_by_id"], name: "index_zakat_assessments_on_superseded_by_id"
+    t.index ["user_id", "due_on"], name: "index_active_zakat_assessments", unique: true, where: "(superseded_at IS NULL)"
+    t.check_constraint "amount >= 0::numeric", name: "zakat_assessment_nonnegative"
   end
 
   create_table "zakat_metal_quotes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3468,6 +3472,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
   add_foreign_key "zakat_account_settings", "accounts", on_delete: :cascade
   add_foreign_key "zakat_account_settings", "users", on_delete: :cascade
   add_foreign_key "zakat_assessments", "users", on_delete: :cascade
+  add_foreign_key "zakat_assessments", "zakat_assessments", column: "superseded_by_id", on_delete: :nullify
   add_foreign_key "zakat_metal_quotes", "users", on_delete: :cascade
   add_foreign_key "zakat_payments", "zakat_assessments", on_delete: :cascade
   add_foreign_key "zakat_positions", "accounts", on_delete: :cascade

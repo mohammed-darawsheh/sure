@@ -13,6 +13,37 @@ en:
       as_of: "Assessed on %{date}"
       invalid_date: Enter a valid assessment date that is today or earlier.
       history_unavailable: Historical assessments are currently unavailable.
+    assessment_states:
+      complete: Complete
+      estimated: Estimated
+      incomplete: Incomplete
+      pending_sync: Updating balances
+      empty: No accounts
+      unavailable: Unavailable
+    years:
+      rounding: Rounded half up to the currency’s minor unit.
+      prior: Unpaid zakat from preceding years
+      ownership: Ownership
+      treatment: Rule
+      start_reasons:
+        known: Your declared zakat date
+        crossing: Nisab reached
+        assumed: Opening balance assumed to start the year
+      resolve: Review evidence
+      price_age: "%{days} days old"
+      above: Above or at nisab
+      below: Below nisab
+      heading: Completed zakat years
+      calculation: "%{start} to %{due} · %{base} × 2.5% = %{amount}"
+      price: "85 g × %{price} per gram · %{source} · %{date}"
+      stale: "Records changed since saved. Saved %{old}, recalculated %{new}."
+      recalculate: Recalculate
+      superseded: Previous version
+      net: Net wealth
+      set_aside: Suggested monthly set-aside
+      monthly: Estimated zakat if the year ended on this date
+      nisab: Nisab
+      anonymous: An account you no longer have access to
     warnings:
       title: Calculation warnings
       other: Some information could not be verified for this assessment.
@@ -57,7 +88,7 @@ en:
         confirm_remaining_interest: Confirm any impermissible interest still included in this date’s balance.
         unknown_purpose: An asset's use or acquisition purpose needs confirmation.
         agricultural_review: Agricultural activity needs a separate assessment.
-        missing_nisab: No usable Nisab is available for this date.
+        missing_nisab: Add a pure-gold price for this date or the preceding 30 days.
         unconfirmed_start: The beginning of the Hawl is unconfirmed.
         unresolved_anniversary: The available lunar calendar cannot resolve the anniversary.
         missing_or_invalid_balance: A daily balance required for the Hawl is missing or invalid.
@@ -82,26 +113,26 @@ en:
       assessment_saved: Assessment saved.
       assessment_unavailable: Only a completed assessment can be saved.
       nisab_standard: Nisab standard
-      history_from: Verified history starts on
+      history_from: Zakat year anchor date
       opening_evidence: Starting evidence
-      zero_opening: Eligible wealth was zero on the start date
-      confirmed_crossing: I have confirmed the initial Nisab crossing on this date
+      zero_opening: Detect my zakat year from account history
+      confirmed_crossing: This is my known zakat date (I had at least nisab on this date)
       debt_policy: Debt policy
       metal_policy: Metal valuation policy
       review_required: Needs review
-      profile_help: Select the policies confirmed for your assessment. Add exact-day price evidence for the gold or silver standard.
+      profile_help: The lunar year starts when your net wealth reaches the value of 85 g of pure gold.
       save_settings: Save assessment settings
       record_quote: Add a dated precious-metal quote
       metal: Metal
       price_per_gram: Price per gram of pure metal
-      quote_help: Enter a verified price for this date. Prices from other dates are never carried forward.
+      quote_help: Enter the price per gram and its source. Quotes up to 30 days old can be carried forward.
       save_quote: Save quote
       review_account: Review Zakat treatment
       effective_on: Information applies from
       ownership: Beneficial ownership fraction (0–1)
       original_purpose: Original acquisition purpose
       current_purpose: Current purpose
-      ineligible_cash: Identified impermissible interest on this date
+      ineligible_cash: Impermissible interest remaining in the account
       unrestricted: I confirmed these funds are accessible to me
       metal_details: Gold and silver evidence
       weight: Metal weight excluding stones
@@ -112,21 +143,27 @@ en:
       debt_principal: Confirmed eligible unpaid principal on this date
       scheduled_principal: "Schedule estimate: %{amount} in principal. Confirm the amount actually unpaid."
       verified_balance: I verified that Sure's historical balances represent this asset or debt
-      no_double_count: This asset is represented only once in the assessment
-      position_help: Changes are effective from the selected date. Manual valuations and debt amounts apply to that date only.
+      no_double_count: Check that this asset appears only once in your accounts.
+      position_help: Your first review applies to earlier history. Later reviews apply from their effective dates.
       save_account: Save account review
       save_assessment: Save assessment
       standards:
-        palestinian: Palestinian published Nisab (JOD)
-        gold: Gold
-        silver: Silver
+        gold: 85 g of pure gold
       debt_policies:
-        currently_due: Eligible principal currently due
+        full_balance: Full outstanding principal
         next_lunar_year: Eligible principal due within the next lunar year
       metal_policies:
         confirmed_value: Verified metal-only manual valuations
         pure_content: Fine-metal content with dated quotes
+      holding_purpose: Purpose of holdings
+      zakatable_ratio: Zakatable fraction of holdings
+      holding_purposes:
+        trade: Trading
+        long_term: Long-term income
+        unknown: Unknown
       categories:
+        investment: Investment
+        crypto: Cryptocurrency
         cash: Cash
         metals: Gold or silver
         property: Property or land
@@ -146,6 +183,7 @@ en:
         agricultural: Agricultural use
         mixed: Mixed or unclear
     rules:
+      investment_holdings: Cash and the eligible portion of holdings are included.
       unsupported_category: This asset is outside the automatic monetary assessment.
       missing_configuration: Confirm the category and beneficial ownership.
       unknown_ownership: Beneficial ownership has not been confirmed.
@@ -159,6 +197,7 @@ en:
       trade_inventory: Property acquired and held for resale is valued as trade inventory.
       operating_or_personal_use: This asset is held for use, rental, or operations.
     tabs:
+      monthly: Monthly estimates
       overview: Overview
       assets: Assets & Accounts
       hawl: Hawl Tracker

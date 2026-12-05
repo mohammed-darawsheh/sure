@@ -354,8 +354,9 @@ class Import < ApplicationRecord
       # only be destroyed through their parent, which takes them along.
       entries.where(parent_entry_id: nil).destroy_all
       revert_derived_state!
-      family.sync_later
     end
+
+    family.sync_later
 
     update! status: status_after_revert
   rescue => error

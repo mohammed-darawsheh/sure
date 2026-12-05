@@ -10,7 +10,7 @@ class Zakat::HanafiRulesTest < ActiveSupport::TestCase
       [ "Property", "property", purpose("rental", "rental"), "exempt", :operating_or_personal_use ],
       [ "Property", "property", purpose("resale", "resale"), "zakatable", :trade_inventory ],
       [ "Property", "property", purpose("personal", "resale"), "exempt", :operating_or_personal_use ],
-      [ "Property", "property", purpose("agricultural", "agricultural"), "special_calculation", :agricultural_review ],
+      [ "Property", "property", purpose("agricultural", "agricultural"), "unsupported", :unsupported_category ],
       [ "Vehicle", "vehicle", purpose("personal", "personal"), "exempt", :operating_or_personal_use ],
       [ "Vehicle", "vehicle", purpose("rental", "rental"), "exempt", :operating_or_personal_use ],
       [ "Vehicle", "vehicle", purpose("resale", "resale"), "zakatable", :trade_inventory ],

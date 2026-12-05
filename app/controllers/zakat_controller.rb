@@ -1,11 +1,11 @@
 class ZakatController < ApplicationController
-  TABS = %w[overview assets hawl review payments].freeze
+  TABS = %w[overview assets hawl monthly review payments].freeze
   GROUPS = %w[maturity account status source].freeze
   LOT_STATUSES = %w[completed pending waiting interrupted review].freeze
 
-  before_action :require_local_preview!, :require_preview_features!
-  before_action :require_non_guest!, only: %i[update save_profile save_position save_quote save_assessment record_payment]
-  before_action :require_zakat_schema!, only: %i[update save_profile save_position save_quote save_assessment record_payment]
+  before_action :require_preview_features!
+  before_action :require_non_guest!, only: %i[update save_profile save_position save_quote save_assessment recalculate_assessment record_payment]
+  before_action :require_zakat_schema!, only: %i[update save_profile save_position save_quote save_assessment recalculate_assessment record_payment]
   before_action :load_snapshot, only: %i[show payment]
 
   def show
@@ -44,10 +44,10 @@ class ZakatController < ApplicationController
   end
 
   def save_profile
-    attributes = params.expect(zakat_profile: %i[currency nisab_standard history_from confirmed_start debt_policy metal_policy])
+    attributes = params.expect(zakat_profile: %i[currency history_from confirmed_start debt_policy metal_policy])
     saved = Current.user.with_lock do
       @profile = Zakat::Profile.find_or_initialize_by(user: Current.user)
-      @profile.update(attributes.merge(debt_policy: attributes[:debt_policy].presence, metal_policy: attributes[:metal_policy].presence))
+      @profile.update(attributes.merge(nisab_standard: "gold", debt_policy: attributes[:debt_policy].presence || "next_lunar_year", metal_policy: attributes[:metal_policy].presence || "pure_content"))
     end
     return configuration_saved if saved
 
@@ -58,7 +58,7 @@ class ZakatController < ApplicationController
     attributes = params.expect(zakat_position: [ :account_id, :effective_on, :category, :ownership_fraction, { facts: Zakat::Position::FACT_FIELDS } ])
     saved = Current.user.with_lock do
       account = Current.user.accessible_accounts.find(attributes.require(:account_id))
-      @position = Zakat::Position.find_or_initialize_by(user: Current.user, account: account, effective_on: attributes[:effective_on])
+      @position = Zakat::Position.find_or_initialize_by(user: Current.user, account: account, effective_on: attributes[:effective_on].presence || account.balances.minimum(:date) || Date.current)
       @position.update(attributes.slice(:category, :ownership_fraction).merge(facts: attributes[:facts]&.to_h || {}))
     end
     return redirect_to(zakat_path(tab: "assets", asset: @position.account_id), notice: t("zakat.configuration.saved"), status: :see_other) if saved
@@ -86,7 +86,7 @@ class ZakatController < ApplicationController
     saved = Current.user.with_lock do
       result = Zakat::Assessment.new(Current.user, @assessment_date).call
       if result.record
-        Zakat::AssessmentRecord.find_or_create_by!(user: Current.user, due_on: result.record.fetch(:due_on)) do |record|
+        Zakat::AssessmentRecord.active.find_or_create_by!(user: Current.user, due_on: result.record.fetch(:due_on)) do |record|
           record.assign_attributes(result.record)
         end
       end
@@ -98,12 +98,29 @@ class ZakatController < ApplicationController
     render_dashboard(status: :unprocessable_entity)
   end
 
+  def recalculate_assessment
+    saved = Current.user.with_lock do
+      record = Zakat::AssessmentRecord.authorized_for(Current.user).active.find(params[:obligation_id])
+      result = Zakat::Assessment.new(Current.user, record.due_on).call
+      displayed = result.snapshot.obligations.find { |row| row[:id] == record.id }
+      next unless displayed&.fetch(:stale)
+
+      attributes = result.snapshot.completed_years.find { |year| year[:due_on] == record.due_on }
+      attributes ||= { period_started_on: record.period_started_on, due_on: record.due_on, currency: record.currency,
+        amount: 0, rule_set_id: Zakat::HanafiRules::ID, breakdown: { account_ids: [], contributions: [] }, inputs_digest: "withdrawn" }
+      record.replace_with!(attributes)
+    end
+    return head :unprocessable_entity unless saved
+
+    redirect_to zakat_path(tab: "payments"), status: :see_other
+  rescue ActiveRecord::RecordNotFound
+    head :not_found
+  end
+
   def record_payment
     attributes = params.expect(zakat_payment: %i[obligation_id request_id paid_on amount note])
-    assessment = Zakat::AssessmentRecord.authorized_for(Current.user).find { |record| record.id == attributes[:obligation_id] }
-    return head :not_found unless assessment
-
-    recorded = assessment.with_lock do
+    recorded = Current.user.with_lock do
+      assessment = Zakat::AssessmentRecord.authorized_for(Current.user).active.find(attributes[:obligation_id])
       values = attributes.except(:obligation_id)
       @payment = Zakat::Payment.find_by(zakat_assessment_id: assessment.id, request_id: values[:request_id])
       @payment ||= Zakat::Payment.new(values.merge(assessment_record: assessment))
@@ -114,16 +131,14 @@ class ZakatController < ApplicationController
     load_snapshot
     @tab = "payments"
     @show_payment = true
-    @obligation_id = assessment.id
+    @obligation_id = attributes[:obligation_id]
     load_payment_assessments
     render_dashboard(status: :unprocessable_entity)
+  rescue ActiveRecord::RecordNotFound
+    head :not_found
   end
 
   private
-    def require_local_preview!
-      head :not_found unless Zakat::Snapshot.available?
-    end
-
     def require_zakat_schema!
       head :service_unavailable unless Zakat::Assessment.ready?
     end
@@ -168,12 +183,14 @@ class ZakatController < ApplicationController
     def load_payment_assessments
       return unless Zakat::Assessment.ready?
 
-      @payment_assessments = Zakat::AssessmentRecord.authorized_for(Current.user).index_by(&:id)
+      @payment_assessments = Zakat::AssessmentRecord.authorized_for(Current.user).active.index_by(&:id)
     end
 
     def load_configuration
       @profile ||= Zakat::Profile.find_by(user: Current.user) || Zakat::Profile.new(currency: Current.family.primary_currency_code)
-      @metal_quote ||= Zakat::MetalQuote.new(currency: @profile.currency, priced_on: Date.current)
+      quote_date = Date.iso8601(params[:price_date].to_s) rescue nil
+      @metal_quote ||= Zakat::MetalQuote.new(currency: @profile.currency, priced_on: quote_date || Date.current,
+        metal: params[:metal].presence_in(%w[gold silver]) || "gold")
       @positions = Zakat::Position.accessible_to(Current.user).where(effective_on: ..Date.current)
         .order(:effective_on).index_by(&:account_id)
       @configurable_accounts = Current.user.accessible_accounts.includes(:accountable).index_by(&:id)

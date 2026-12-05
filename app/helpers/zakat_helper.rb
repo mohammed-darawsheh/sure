@@ -67,6 +67,18 @@ module ZakatHelper
     render DS::Pill.new(label: label, tone: tone)
   end
 
+  def zakat_warning_path(warning)
+    if %i[missing_nisab missing_silver_price stale_metal_price].include?(warning[:code])
+      zakat_tab_path(panel: "settings", price_date: warning[:date], metal: (warning[:code] == :missing_silver_price ? "silver" : "gold"), anchor: "zakat-support")
+    elsif warning[:account_id] && %i[missing_fx_rate no_balance_data pending_sync].include?(warning[:code])
+      account_path(warning[:account_id])
+    elsif warning[:account_id]
+      zakat_asset_path(warning[:account_id])
+    else
+      zakat_tab_path(panel: "settings", anchor: "zakat-support")
+    end
+  end
+
   def zakat_warning_text(warning)
     message = t("zakat.warnings.codes.#{warning[:code]}", default: t("zakat.warnings.other"))
     asset = @snapshot.assets.find { |item| item[:id] == warning[:account_id] }

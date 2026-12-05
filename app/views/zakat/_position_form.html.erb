@@ -1,13 +1,13 @@
 <% position = @position if @position&.account_id == account.id %>
-<% position ||= @positions[account.id] || Zakat::Position.new(category: Zakat::HanafiRules.candidate_category(account), effective_on: Date.current, ownership_fraction: @legacy_settings[account.id]&.ownership_fraction) %>
+<% position ||= @positions[account.id] || Zakat::Position.new(category: Zakat::HanafiRules.candidate_category(account), ownership_fraction: @legacy_settings[account.id]&.ownership_fraction || (account.owned_by?(Current.user) ? 1 : 0)) %>
 <% categories = Zakat::Position::ACCOUNT_TYPES.select { |_, types| types.include?(account.accountable_type) }.keys %>
 <% if categories.any? && Zakat::HanafiRules.candidate_category(account) %>
   <%= render DS::Disclosure.new(title: t("zakat.configuration.review_account"), align: :left, open: position.errors.any?) do %>
-    <%= styled_form_with scope: :zakat_position, model: position, namespace: "zakat-#{account.id}", url: save_position_zakat_path, method: :patch, class: "space-y-3" do |form| %>
+    <%= styled_form_with scope: :zakat_position, model: position, namespace: "zakat-#{account.id}", url: save_position_zakat_path, method: :patch, class: "space-y-3", data: { controller: "zakat-position" } do |form| %>
       <%= form.hidden_field :account_id, value: account.id %>
       <div class="grid gap-3 @xl:grid-cols-3">
-        <%= form.date_field :effective_on, label: t("zakat.configuration.effective_on"), max: Date.current, required: true %>
-        <%= form.select :category, zakat_options("categories", categories), { label: t("zakat.assets.type") }, required: true %>
+        <%= form.date_field :effective_on, label: t("zakat.configuration.effective_on"), max: Date.current %>
+        <%= form.select :category, zakat_options("categories", categories), { label: t("zakat.assets.type") }, required: true, data: { zakat_position_target: "category", action: "change->zakat-position#update" } %>
         <%= form.number_field :ownership_fraction, label: t("zakat.configuration.ownership"), min: 0, max: 1, step: "any" %>
       </div>
 
@@ -27,6 +27,7 @@
           <% end %>
         <% end %>
         <% if categories.include?("metals") %>
+          <fieldset data-zakat-position-target="section" data-categories="metals">
           <%= render DS::Disclosure.new(title: t("zakat.configuration.metal_details"), align: :left, open: position.category == "metals") do %>
             <div class="grid gap-3 @xl:grid-cols-2">
               <%= fields.select :metal, zakat_options("metals", %w[gold silver]), { label: t("zakat.configuration.metal"), selected: position.facts["metal"], include_blank: true } %>
@@ -38,21 +39,25 @@
               <%= fields.select :valuation_currency, zakat_currency_options, { label: t("zakat.settings.currency"), include_blank: true, selected: position.facts["valuation_currency"] } %>
             </div>
           <% end %>
+          </fieldset>
         <% end %>
         <% if categories.include?("debt") %>
           <div class="grid gap-3 @xl:grid-cols-2">
-            <%= fields.select :policy, zakat_options("debt_policies", Zakat::Profile::DEBT_POLICIES), { label: t("zakat.configuration.debt_policy"), selected: position.facts["policy"], include_blank: true } %>
             <%= fields.number_field :debt_principal, label: t("zakat.configuration.debt_principal"), min: 0, step: "any", value: position.facts["debt_principal"] %>
           </div>
           <% if (scheduled = zakat_scheduled_principal(account, position)) %>
             <p class="text-xs text-secondary privacy-sensitive"><%= t("zakat.configuration.scheduled_principal", amount: format_money(scheduled)) %></p>
           <% end %>
         <% end %>
-        <% if (categories - %w[cash metals]).any? %>
-          <%= render "configuration_toggle", fields: fields, key: :verified_balance, position: position %>
+        <% if categories.include?("investment") %>
+          <fieldset data-zakat-position-target="section" data-categories="investment">
+          <%= fields.select :holding_purpose, zakat_options("holding_purposes", %w[trade long_term unknown]), { label: t("zakat.configuration.holding_purpose"), selected: position.facts["holding_purpose"], include_blank: true } %>
+          <%= fields.number_field :zakatable_ratio, label: t("zakat.configuration.zakatable_ratio"), min: 0, max: 1, step: "any", value: position.facts["zakatable_ratio"] %>
+          <%= render "configuration_toggle", fields: fields, key: :unrestricted, position: position %>
+          </fieldset>
         <% end %>
         <% if (categories - %w[cash debt]).any? %>
-          <%= render "configuration_toggle", fields: fields, key: :same_asset_not_counted, position: position %>
+          <p class="text-sm text-secondary"><%= t("zakat.configuration.no_double_count") %></p>
         <% end %>
       <% end %>
       <p class="text-xs text-secondary"><%= t("zakat.configuration.position_help") %></p>

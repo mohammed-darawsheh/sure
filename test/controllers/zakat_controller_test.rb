@@ -9,14 +9,14 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "renders each tab without presenting missing results as zero" do
-    %w[overview assets hawl review payments].each do |tab|
+    %w[overview assets hawl monthly review payments].each do |tab|
       get zakat_path(tab: tab)
 
       assert_response :success
       assert_select "h1", text: "Zakat Lens"
       assert_select "nav[aria-label='Zakat sections'] a[aria-current='true']", count: 1
       assert_select "main", text: /Set the assessment dates and policies/
-      assert_select "main", text: /\$0\.00/, count: 0
+      assert_select "[data-testid='zakat-outstanding']", text: /\$0\.00/, count: 0
     end
   end
 

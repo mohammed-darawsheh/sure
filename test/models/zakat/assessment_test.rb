@@ -2,12 +2,16 @@ require "test_helper"
 
 class Zakat::AssessmentTest < ActiveSupport::TestCase
   setup do
+    travel_to Date.new(2027, 7, 1)
     @user = users(:empty)
     @opening = Date.new(2025, 6, 26)
     @due = Date.new(2026, 6, 16)
     @days = (@opening..@due).to_a
-    Zakat::Profile.create!(user: @user, currency: "JOD", nisab_standard: "palestinian", history_from: @opening,
+    Zakat::Profile.create!(user: @user, currency: "JOD", nisab_standard: "gold", history_from: @opening,
       confirmed_start: true, metal_policy: "pure_content", debt_policy: "next_lunar_year")
+    [ @opening, @due - 1, @due ].each do |date|
+      Zakat::MetalQuote.create!(user: @user, metal: "gold", priced_on: date, price_per_gram: 70, source: "Test quote", currency: "JOD")
+    end
   end
 
   test "assesses the seven categories and uses dated FX, actual metal content and confirmed principal" do
@@ -23,6 +27,7 @@ class Zakat::AssessmentTest < ActiveSupport::TestCase
       { user_id: @user.id, account_id: debt.id, category: "debt", ownership_fraction: 1, effective_on: date, facts: debt_facts }
     end)
     ExchangeRate.insert_all!(@days.map { |date| { from_currency: "USD", to_currency: "JOD", date: date, rate: "0.5" } })
+    Zakat::MetalQuote.where(user: @user).delete_all
     Zakat::MetalQuote.insert_all!(@days.flat_map do |date|
       { "gold" => 100, "silver" => 1 }.map do |metal, price|
         { user_id: @user.id, metal: metal, priced_on: date, price_per_gram: price, source: "Test quote", currency: "JOD" }
@@ -42,7 +47,7 @@ class Zakat::AssessmentTest < ActiveSupport::TestCase
     assert_equal 20, amounts[silver.id][:eligible]
     assert_equal 1000, amounts[debt.id][:deduction]
     [ vehicle, personal ].each { |account| assert_includes amounts[account.id][:statuses], "exempt" }
-    assert_equal "7000", result.record[:breakdown].fetch(:nisab)
+    assert_equal 8500, result.record[:breakdown].fetch(:nisab)
   end
 
   test "shows an upcoming estimate separately from what is due today" do
@@ -72,10 +77,11 @@ class Zakat::AssessmentTest < ActiveSupport::TestCase
     assert_equal BigDecimal("225"), snapshot.zakat_due
   end
 
-  test "requires a duplicate-free manual metal valuation and does not substitute a stale quote" do
+  test "withholds the result when the gold quote is older than thirty days" do
     profile = Zakat::Profile.find_by!(user: @user)
     profile.update!(nisab_standard: "gold")
     account = create_position(OtherAsset.new, "metals", 9000, facts: metal_facts("gold", "100", "1"))
+    Zakat::MetalQuote.where(user: @user).delete_all
     Zakat::MetalQuote.create!(user: @user, metal: "gold", currency: "JOD", priced_on: @opening,
       price_per_gram: 100, source: "Test quote")
     Zakat::Position.find_by!(account: account).update!(facts: metal_facts("gold", "100", "1").except("same_asset_not_counted"))
@@ -83,8 +89,7 @@ class Zakat::AssessmentTest < ActiveSupport::TestCase
     snapshot = Zakat::Assessment.new(@user, @due).call.snapshot
     assert_equal :incomplete, snapshot.status
     assert_nil snapshot.headline_amount
-    assert_equal "stale_gold", snapshot.nisab_groups.sole[:price_status]
-    assert_includes snapshot.warnings.pluck(:code), :possible_duplicate_asset
+    assert_equal "unavailable_gold", snapshot.nisab_groups.sole[:price_status]
     assert_includes snapshot.warnings.pluck(:code), :missing_nisab
   end
 

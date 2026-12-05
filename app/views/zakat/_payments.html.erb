@@ -37,11 +37,24 @@
             [t("zakat.labels.paid"), zakat_money(@snapshot.paid_for(obligation), currency: obligation[:currency] || @snapshot.currency)],
             [t("zakat.labels.outstanding"), zakat_money(@snapshot.outstanding(obligation), currency: obligation[:currency] || @snapshot.currency)]
           ], layout: "@xl:grid-cols-3" %>
+          <% if obligation[:superseded] %>
+            <%= render DS::Pill.new(label: t("zakat.years.superseded"), tone: :gray) %>
+          <% elsif obligation[:stale] %>
+            <%= render DS::Alert.new(variant: :warning, message: t("zakat.years.stale", old: zakat_money(obligation[:amount], currency: obligation[:currency]), new: zakat_money(obligation[:revised_amount], currency: obligation[:currency]))) %>
+            <% unless Current.user.guest? %>
+              <%= form_with url: recalculate_assessment_zakat_path(obligation_id: obligation[:id]), method: :post do %>
+                <%= render DS::Button.new(text: t("zakat.years.recalculate"), type: :submit, variant: :secondary) %>
+              <% end %>
+            <% end %>
+          <% end %>
+          <% if (hidden = Array(obligation[:contributions]).find { |item| item[:asset_id].nil? }) %>
+            <p><%= t("zakat.years.anonymous") %> · <%= zakat_money(hidden[:included], currency: obligation[:currency]) %></p>
+          <% end %>
           <% contributions = zakat_contributions(obligation) %>
           <% if contributions.any? %>
             <ul class="divide-y [&>*]:border-primary"><%= render "contributions", contributions: contributions %></ul>
           <% end %>
-          <% if @snapshot.outstanding(obligation)&.positive? && !Current.user.guest? %>
+          <% if !obligation[:superseded] && @snapshot.outstanding(obligation)&.positive? && !Current.user.guest? %>
             <%= render DS::Link.new(text: t("zakat.payments.record"), href: zakat_payment_dialog_path(obligation_id: obligation[:id]), variant: :secondary, frame: :modal) %>
           <% end %>
         </div>

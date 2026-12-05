@@ -14,6 +14,9 @@ class ZakatHanafiWorkflowTest < ApplicationSystemTestCase
       { account_id: account.id, currency: "JOD", date: date, balance: 8000, start_cash_balance: 8000 }
     end)
 
+    [ opening, anniversary ].each do |date|
+      Zakat::MetalQuote.create!(user: user, metal: "gold", currency: "JOD", priced_on: date, price_per_gram: 70, source: "Test quote")
+    end
     sign_in user
     visit zakat_path
     assert_text "Set the assessment dates and policies in Zakat settings."
@@ -22,9 +25,8 @@ class ZakatHanafiWorkflowTest < ApplicationSystemTestCase
     end
 
     find_field("Display currency").find("option[value='JOD']").select_option
-    select "Palestinian published Nisab (JOD)", from: "Nisab standard"
-    fill_in "Verified history starts on", with: opening
-    select "I have confirmed the initial Nisab crossing on this date", from: "Starting evidence"
+    fill_in "Zakat year anchor date", with: opening
+    select "This is my known zakat date (I had at least nisab on this date)", from: "Starting evidence"
     click_button "Save assessment settings"
 
     within "nav[aria-label='Zakat sections']" do

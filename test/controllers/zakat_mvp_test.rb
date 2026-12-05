@@ -7,6 +7,9 @@ class ZakatMvpTest < ActionDispatch::IntegrationTest
     @user.family.update!(auto_sync_on_login: false)
     @opening = Date.new(2025, 6, 26)
     @anniversary = Date.new(2026, 6, 16)
+    [ @opening, @anniversary ].each do |date|
+      Zakat::MetalQuote.create!(user: @user, metal: "gold", priced_on: date, price_per_gram: 70, source: "Test quote", currency: "JOD")
+    end
     sign_in @user
   end
 
@@ -19,7 +22,7 @@ class ZakatMvpTest < ActionDispatch::IntegrationTest
     assert_select "main", text: /Set the assessment dates and policies/
 
     patch save_profile_zakat_path, params: { zakat_profile: {
-      history_from: @opening, nisab_standard: "palestinian", currency: "JOD", confirmed_start: true
+      history_from: @opening, currency: "JOD", confirmed_start: true
     } }
     assert_response :see_other
 
@@ -79,6 +82,41 @@ class ZakatMvpTest < ActionDispatch::IntegrationTest
       }
       assert_response :not_found
     end
+  end
+
+  test "G17 H-PAY-1 other users cannot pay or replace an obligation" do
+    record = Zakat::AssessmentRecord.create!(user: users(:family_admin), due_on: @anniversary, period_started_on: @opening,
+      currency: "JOD", amount: 250, rule_set_id: Zakat::HanafiRules::ID)
+    assert_no_difference("Zakat::AssessmentRecord.count") do
+      post recalculate_assessment_zakat_path(obligation_id: record.id)
+      assert_response :not_found
+    end
+    assert_no_difference("Zakat::Payment.count") do
+      post record_payment_zakat_path, params: { zakat_payment: { obligation_id: record.id, amount: 1 } }
+      assert_response :not_found
+    end
+  end
+
+  test "G20 recalculation versions a changed obligation and moves its payments" do
+    create_cash("Checking", 10_000, "1")
+    Zakat::Profile.create!(user: @user, confirmed_start: true, history_from: @opening, currency: "JOD")
+    post save_assessment_zakat_path(valuation_date: @anniversary)
+    assert_response :see_other
+    record = Zakat::AssessmentRecord.active.find_by!(user: @user)
+    payment = Zakat::Payment.create!(assessment_record: record, amount: 50, paid_on: @anniversary, request_id: SecureRandom.uuid)
+    account = @user.accessible_accounts.find_by!(name: "Checking")
+    account.balances.where(date: Date.new(2026, 6, 1)..).update_all(start_cash_balance: 8000, balance: 8000)
+    get zakat_path(tab: "payments", valuation_date: @anniversary)
+    assert_select "main", text: /Records changed since saved.*250.*200/m
+    post recalculate_assessment_zakat_path(obligation_id: record.id)
+    assert_response :see_other
+    replacement = Zakat::AssessmentRecord.active.find_by!(user: @user)
+    assert_equal 200, replacement.amount
+    assert_equal replacement.id, record.reload.superseded_by_id
+    assert_equal replacement.id, payment.reload.zakat_assessment_id
+    get zakat_path(tab: "payments", valuation_date: @anniversary)
+    assert_select "main", text: /Previous version/
+    assert_select "main", text: /Records changed since saved/, count: 0
   end
 
   private

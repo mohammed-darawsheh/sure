@@ -25,6 +25,15 @@ module Zakat
       @warnings.values
     end
 
+    def separately
+      original = @warnings
+      @warnings = {}
+      value = yield
+      [ value, status ]
+    ensure
+      @warnings = original
+    end
+
     def status
       return :pending_sync if list.any? { |warning| warning[:code] == :pending_sync }
       return :incomplete if list.any? { |warning| warning[:severity] == :blocking }

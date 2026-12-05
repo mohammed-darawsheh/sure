@@ -1,8 +1,11 @@
 <% if @snapshot.warnings.any? %>
   <%= render DS::Alert.new(variant: :warning, title: t("zakat.warnings.title"), live: :polite) do %>
     <ul class="list-disc space-y-1 ps-4">
-      <% @snapshot.warnings.map { |warning| zakat_warning_text(warning) }.uniq.each do |message| %>
-        <li><%= message %></li>
+      <% @snapshot.warnings.each do |warning| %>
+        <li><%= zakat_warning_text(warning) %>
+          <% if warning[:severity] && warning[:severity] != :info %>
+            <%= render DS::Link.new(text: t("zakat.years.resolve"), href: zakat_warning_path(warning), variant: :ghost, size: :sm) %>
+          <% end %></li>
       <% end %>
     </ul>
   <% end %>
