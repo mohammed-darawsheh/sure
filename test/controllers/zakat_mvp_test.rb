@@ -220,6 +220,34 @@ class ZakatMvpTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "revoking a shared account hides previously saved assessments and blocks payment recording" do
+    member = users(:family_member)
+    member.update!(preferences: member.preferences.merge("preview_features_enabled" => true))
+    member.family.update!(auto_sync_on_login: false)
+    shared_account = accounts(:depository)
+    record = Zakat::AssessmentRecord.create!(user: member, amount: 175, currency: "JOD", rule_set_id: Zakat::HanafiRules::ID,
+      period_started_on: @opening, due_on: @anniversary, breakdown: { account_ids: [ shared_account.id ] })
+    sign_in member
+
+    get zakat_path(tab: "payments", valuation_date: @anniversary)
+    assert_response :success
+    assert_select "details#zakat-obligation-#{record.id}"
+
+    account_shares(:depository_shared_with_member).destroy!
+
+    get zakat_path(tab: "payments", valuation_date: @anniversary)
+    assert_response :success
+    assert_select "details#zakat-obligation-#{record.id}", count: 0
+
+    assert_no_difference("Zakat::Payment.count") do
+      post record_payment_zakat_path, params: { zakat_payment: {
+        obligation_id: record.id, request_id: SecureRandom.uuid, amount: "50", paid_on: @anniversary
+      } }
+      assert_response :not_found
+      assert_empty response.body
+    end
+  end
+
   private
     def create_cash(name, balance, fraction)
       account = Account.create!(family: @user.family, owner: @user, name: name, currency: "JOD", balance: balance,

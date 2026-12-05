@@ -1,5 +1,7 @@
 # Zakat Lens cash rules
 
+> **Scope note:** This document specifies the standalone JOD cash-only programmatic Ruby contract (`Zakat::Calculator.call(input)` / `Zakat::CashCalculation`). For the integrated multi-category Zakat UI, monthly estimates, saved assessments, and historical recalculation, [`Zakat::Assessment`](hanafi_mvp.md#authoritative-calculation-architecture) is the authoritative engine.
+
 `Zakat::Calculator.call(input)` accepts the normalized Ruby hash with
 symbol keys. Set `rule_set_id` to `palestinian_hanafi_cash_v1` and
 `currency` to `JOD`. Provide ISO dates from `history_from` through
@@ -30,7 +32,8 @@ published amounts are market-based estimates that Dar Al-Ifta can revise.
 A positive balance below nisab between the start and the anniversary
 keeps the hawl active. A confirmed zero resets it. At the Umm al-Qura
 anniversary, a balance at or above nisab produces zakat at 2.5% of that
-day's owned cash. A shortfall on the anniversary resets the hawl, so
+day's owned cash, rounded to JOD currency precision (3 decimal places) via
+`Zakat::Calculator.monetary_due`. A shortfall on the anniversary resets the hawl, so
 the engine looks for a later crossing. Deposits are reflected in the
 daily pooled balances. Internal transfers are reflected in the pooled
 balance on their recorded dates.

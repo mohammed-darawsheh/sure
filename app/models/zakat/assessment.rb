@@ -219,6 +219,7 @@ module Zakat
         if interest&.positive? && position.effective_on != date
           return issue(:confirm_remaining_interest, account, date)
         end
+        return issue(:unsupported_balance_sign, account, date) if value&.negative?
         return issue(:missing_valuation, account, date) unless value && value >= (interest || 0)
 
         owned_amount = (value - (interest || 0)) * position.ownership_fraction
@@ -312,7 +313,8 @@ module Zakat
           classified = current&.fetch(:rows, {})&.fetch(account.id, nil)
           amount = classified&.fetch(:amount)
           category = position&.category || HanafiRules.candidate_category(account)
-          balance = @balances&.dig([ account.id, @date ])&.end_balance&.abs
+          raw_balance = @balances&.dig([ account.id, @date ])&.end_balance
+          balance = raw_balance && (account.liability? ? raw_balance.abs : raw_balance)
           value = @prices.convert(balance, account.currency, @date) if balance
           if amount.nil? && classified && !%w[unsupported conditional needs_review].include?(classification)
             classification = "needs_review"

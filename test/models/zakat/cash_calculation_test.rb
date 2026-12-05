@@ -27,6 +27,16 @@ class CashCalculationTest < ActiveSupport::TestCase
     assert_equal %w[4000.0 3000.0], result[:details].pluck(:amount)
   end
 
+  test "rounds JOD zakat_due to 3 decimal places to match Assessment monetary_due" do
+    @input[:accounts] = [ cash_account("checking", "7000.02", "1") ]
+
+    result = Zakat::Calculator.call(@input)
+
+    assert_equal :complete, result[:status]
+    assert_equal "7000.02", result[:zakat_base]
+    assert_equal "175.001", result[:zakat_due]
+  end
+
   test "requires evidence for a hawl when the opening balance already meets nisab" do
     @input[:history_from] = @start.iso8601
 

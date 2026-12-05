@@ -4,9 +4,6 @@ require "bigdecimal"
 
 module Zakat
   class Calculator
-    RATE = BigDecimal("0.025")
-    private_constant :RATE
-
     # Daily JOD balances already reflect the owner's share of eligible cash.
     def self.call(input = nil, started_on: nil, valuation_date: nil, balances: nil)
       return CashCalculation.new(input).call unless input.nil?
@@ -46,7 +43,7 @@ module Zakat
           status: :due,
           currency: "JOD",
           zakat_base: base,
-          zakat_due: base * RATE,
+          zakat_due: monetary_due(base, currency: "JOD"),
           nisab: PalestinianNisab.call(valuation_date: due_on),
           hawl: hawl
         }

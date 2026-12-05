@@ -23,6 +23,16 @@ class CalculatorTest < ActiveSupport::TestCase
     assert_equal "235/1", result.fetch(:nisab).fetch(:decision_number)
   end
 
+  test "rounds JOD zakat_due to currency precision using monetary_due" do
+    balances = (@start..@due_on).to_h { |date| [ date, "7000.02" ] }
+
+    result = calculate(@due_on, balances)
+
+    assert_equal :due, result.fetch(:status)
+    assert_equal BigDecimal("7000.02"), result.fetch(:zakat_base)
+    assert_equal BigDecimal("175.001"), result.fetch(:zakat_due)
+  end
+
   test "returns zero when the hawl has not completed" do
     valuation_date = @due_on - 1
     balances = (@start..valuation_date).to_h { |date| [ date, "8000" ] }

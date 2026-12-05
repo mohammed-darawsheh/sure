@@ -1,6 +1,15 @@
 # Hanafi Zakat Lens integration
 
-The integration branch starts from the existing five-tab Sure frontend. It merges the cash engine from `feature/zakat-engine` at `2fa2e5028` and the Sure data and settings integration from `feature/zakat-backend` at `873e82800`. The two controller additions share one controller and one named Zakat route. The original calculation contract remains available through `Zakat::Calculator.call(input)` and the cash data provider remains available through `Zakat::FinancialData.call`.
+The integration branch starts from the existing five-tab Sure frontend. It merges the cash engine from `feature/zakat-engine` at `2fa2e5028` and the Sure data and settings integration from `feature/zakat-backend` at `873e82800`. The two controller additions share one controller and one named Zakat route.
+
+## Authoritative calculation architecture
+
+- **Production UI, monthly estimates, saved assessments, and historical recalculation:** `Zakat::Assessment` is the sole authoritative calculation engine. Every integrated Zakat view (`ZakatController#show`, `#payment`, `#save_assessment`, and `Zakat::Snapshot.for_viewer`) runs `Zakat::Assessment` against effective-dated `Zakat::Position` records, materialized daily `Balance` rows, exact-day stored `ExchangeRate` rows, and dated `Zakat::MetalQuote` or Palestinian Nisab evidence.
+- **Shared calculation primitives:** `Zakat::Calculator.monetary_hawl` (delegating to `Zakat::Hawl` and `Zakat::UmmAlQura`) and `Zakat::Calculator.monetary_due` (applying the 2.5% Hanafi rate with currency-specific precision rounding) are shared across live assessments, monthly estimates, and saved-cycle verification.
+- **Separate cash-only programmatic interfaces:** `Zakat::Calculator.call(input)`, `Zakat::CashCalculation`, and `Zakat::FinancialData.call` remain available for backward compatibility as a standalone JOD cash-only Ruby contract (`palestinian_hanafi_cash_v1`). They are not invoked by the integrated Zakat UI and have intentionally narrower scope:
+  - `CashCalculation` / `Calculator.call` evaluates pooled JOD cash only, stops at the first qualifying lunar anniversary (without scanning post-anniversary balance gaps), and does not run inter-account cross-date transfer-gap checks.
+  - `FinancialData.call` reads legacy `Zakat::AccountSetting` rows rather than effective-dated `Zakat::Position` records, restricts inputs to manual depository accounts with no holdings, and does not run `inter_account_transfer_gap`.
+  - Both `Zakat::Assessment` and `Zakat::Calculator.call` now share `Calculator.monetary_due` for JOD currency precision rounding (3 decimal places).
 
 ## Preview workflow
 

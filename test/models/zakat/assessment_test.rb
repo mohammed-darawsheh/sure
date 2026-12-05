@@ -213,6 +213,31 @@ class Zakat::AssessmentTest < ActiveSupport::TestCase
     assert_equal 8000, account.reload.balance
   end
 
+  test "negative cash balances fail closed with unsupported_balance_sign and preserve negative display value" do
+    overdrawn = create_position(Depository.new(subtype: "checking"), "cash", 8000)
+    overdrawn.balances.find_by!(date: @due).update!(balance: BigDecimal("-500"), start_cash_balance: BigDecimal("-500"))
+    debt = create_position(Loan.new, "debt", 1200, facts: debt_facts)
+    Zakat::Position.insert_all!(@days.drop(1).map do |date|
+      { user_id: @user.id, account_id: debt.id, category: "debt", ownership_fraction: 1, effective_on: date, facts: debt_facts }
+    end)
+
+    result = Zakat::Assessment.new(@user, @due).call
+    snapshot = result.snapshot
+    assert_equal :incomplete, snapshot.status
+    assert_nil snapshot.zakat_due
+    assert_nil snapshot.headline_amount
+    assert_nil result.record
+    assert_includes snapshot.warnings, { code: :unsupported_balance_sign, severity: :blocking, account_id: overdrawn.id, date: @due }
+    assert_not_includes snapshot.warnings.pluck(:code), :missing_valuation
+
+    assets = snapshot.assets.index_by { |asset| asset[:id] }
+    assert_equal BigDecimal("-500"), assets[overdrawn.id][:value]
+    assert_nil assets[overdrawn.id][:eligible]
+    assert_equal [ "needs_review" ], assets[overdrawn.id][:statuses]
+    assert_equal I18n.t("zakat.warnings.codes.unsupported_balance_sign"), assets[overdrawn.id][:explanation]
+    assert_equal BigDecimal("1200"), assets[debt.id][:value]
+  end
+
   private
     def save_assessment
       result = Zakat::Assessment.new(@user, @due).call

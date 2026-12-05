@@ -21,7 +21,7 @@ en:
         stale_gold_price: The gold price is outdated.
         missing_fx_rate: An exchange rate is unavailable for this assessment. Verify the rate on the specified date.
         missing_valuation: An account valuation is missing. Verify the dated account balance in Sure.
-        unsupported_balance_sign: A balance could not be evaluated.
+        unsupported_balance_sign: A negative or overdrawn balance could not be evaluated. Verify the dated account balance or record eligible debt separately.
         unknown_ownership: Ownership information is missing.
         unsupported_category: An asset category is not supported.
         zakat_schema_required: The Zakat data tables have not been set up on this instance.
